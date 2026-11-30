@@ -1182,6 +1182,10 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addDataValues(FieldHandle field, Col
   auto obj = makeObject(field);
   obj->type = GeometryType::TEXT_LABELS;
   obj->textStyle.size = algorithm_.get(Parameters::TextSize).toInt();
+  ColorRGB c(algorithm_.get(Parameters::TextColor).toString());
+  obj->textStyle.color[0] = static_cast<float>(c.r());
+  obj->textStyle.color[1] = static_cast<float>(c.g());
+  obj->textStyle.color[2] = static_cast<float>(c.b());
   int coloring = algorithm_.get(Parameters::TextColoring).toInt();
 
   auto facade = field->mesh()->getFacade();
@@ -1236,6 +1240,10 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addNodeLabels(FieldHandle field, Col
   auto obj = makeObject(field);
   obj->type = GeometryType::NODE_LABELS;
   obj->textStyle.size = algorithm_.get(Parameters::TextSize).toInt();
+  ColorRGB c(algorithm_.get(Parameters::TextColor).toString());
+  obj->textStyle.color[0] = static_cast<float>(c.r());
+  obj->textStyle.color[1] = static_cast<float>(c.g());
+  obj->textStyle.color[2] = static_cast<float>(c.b());
   int coloring = algorithm_.get(Parameters::TextColoring).toInt();
 
   auto vmesh = field->vmesh();
@@ -1256,6 +1264,10 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addEdgeLabels(FieldHandle field, Col
   auto obj = makeObject(field);
   obj->type = GeometryType::EDGE_LABELS;
   obj->textStyle.size = algorithm_.get(Parameters::TextSize).toInt();
+  ColorRGB c(algorithm_.get(Parameters::TextColor).toString());
+  obj->textStyle.color[0] = static_cast<float>(c.r());
+  obj->textStyle.color[1] = static_cast<float>(c.g());
+  obj->textStyle.color[2] = static_cast<float>(c.b());
   int coloring = algorithm_.get(Parameters::TextColoring).toInt();
 
   auto vmesh = field->vmesh();
@@ -1277,6 +1289,10 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addFaceLabels(FieldHandle field, Col
   auto obj = makeObject(field);
   obj->type = GeometryType::FACE_LABELS;
   obj->textStyle.size = algorithm_.get(Parameters::TextSize).toInt();
+  ColorRGB c(algorithm_.get(Parameters::TextColor).toString());
+  obj->textStyle.color[0] = static_cast<float>(c.r());
+  obj->textStyle.color[1] = static_cast<float>(c.g());
+  obj->textStyle.color[2] = static_cast<float>(c.b());
   int coloring = algorithm_.get(Parameters::TextColoring).toInt();
 
   auto vmesh = field->vmesh();
@@ -1298,6 +1314,10 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addCellLabels(FieldHandle field, Col
   auto obj = makeObject(field);
   obj->type = GeometryType::CELL_LABELS;
   obj->textStyle.size = algorithm_.get(Parameters::TextSize).toInt();
+  ColorRGB c(algorithm_.get(Parameters::TextColor).toString());
+  obj->textStyle.color[0] = static_cast<float>(c.r());
+  obj->textStyle.color[1] = static_cast<float>(c.g());
+  obj->textStyle.color[2] = static_cast<float>(c.b());
   int coloring = algorithm_.get(Parameters::TextColoring).toInt();
 
   auto vmesh = field->vmesh();

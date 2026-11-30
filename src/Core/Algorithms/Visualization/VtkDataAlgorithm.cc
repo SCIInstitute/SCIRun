@@ -69,6 +69,7 @@ ALGORITHM_PARAMETER_DEF(VtkVisualization, EdgesColoring);
 ALGORITHM_PARAMETER_DEF(VtkVisualization, FacesColoring);
 ALGORITHM_PARAMETER_DEF(VtkVisualization, VolumeColoring);
 ALGORITHM_PARAMETER_DEF(VtkVisualization, TextColoring);
+ALGORITHM_PARAMETER_DEF(VtkVisualization, TextColor);
 ALGORITHM_PARAMETER_DEF(VtkVisualization, TextSize);
 
 static uint32_t getNewVersionNumber()
@@ -103,6 +104,7 @@ VtkDataAlgorithm::VtkDataAlgorithm()
   addParameter(Parameters::FacesColoring, 1);
   addParameter(Parameters::VolumeColoring, 1);
   addParameter(Parameters::TextColoring, 1);
+  addParameter(Parameters::TextColor, ColorRGB(1.0, 1.0, 1.0).toString());
   addParameter(Parameters::TextSize, 8);
   addParameter(Parameters::ModuleID, 0);
 }

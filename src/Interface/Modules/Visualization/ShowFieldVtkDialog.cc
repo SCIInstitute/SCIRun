@@ -74,4 +74,53 @@ ShowFieldVtkDialog::ShowFieldVtkDialog(const std::string& name, ModuleStateHandl
   addRadioButtonGroupManager({ defaultVolumeColoringButton_, colormapLookupVolumeColoringButton_ }, VolumeColoring);
   addRadioButtonGroupManager({ textColoringRadioButton_, colormapLookupTextRadioButton_ }, TextColoring);
   addSpinBoxManager(textSizeSpinBox_, TextSize);
+
+  connect(textColorPushButton_, &QPushButton::clicked, this, &ShowFieldVtkDialog::assignDefaultTextColor);
+}
+
+void ShowFieldVtkDialog::pullSpecial()
+{
+  //defaultMeshColor_ = colorFromState(Parameters::DefaultMeshColor);
+  defaultTextColor_ = colorFromState(TextColor);
+
+  QString styleSheet =
+      "QLabel{ background: rgb(" + QString::number(defaultTextColor_.red()) + "," + QString::number(defaultTextColor_.green()) + "," + QString::number(defaultTextColor_.blue()) + "); }";
+  textColorLabel_->setStyleSheet(styleSheet);
+
+  //nodesTab_->setEnabled(state_->getValue(Parameters::NodesAvailable).toBool());
+  //displayOptionsTabs_->setTabText(0, nodesTab_->isEnabled() ? "Nodes" : "NO NODES");
+  //edgesTab_->setEnabled(state_->getValue(Parameters::EdgesAvailable).toBool());
+  //displayOptionsTabs_->setTabText(1, edgesTab_->isEnabled() ? "Edges" : "NO EDGES");
+  //facesTab_->setEnabled(state_->getValue(Parameters::FacesAvailable).toBool());
+  //displayOptionsTabs_->setTabText(2, facesTab_->isEnabled() ? "Faces" : "NO FACES");
+}
+
+void ShowFieldVtkDialog::push()
+{
+  if (!pulling_)
+  {
+    pushColor();
+  }
+}
+
+void ShowFieldVtkDialog::pushColor()
+{
+  colorToState(TextColor, defaultTextColor_);
+  //colorToState(Parameters::DefaultMeshColor, defaultMeshColor_);
+
+  QString styleSheet =
+      "QLabel{ background: rgb(" + QString::number(defaultTextColor_.red()) + "," + QString::number(defaultTextColor_.green()) + "," + QString::number(defaultTextColor_.blue()) + "); }";
+  textColorLabel_->setStyleSheet(styleSheet);
+}
+
+void ShowFieldVtkDialog::assignDefaultTextColor()
+{
+  auto newColor = QColorDialog::getColor(defaultTextColor_, this, "Choose default text color");
+  if (newColor.isValid())
+  {
+    defaultTextColor_ = newColor;
+    // TODO: set color of button to this color
+    // defaultMeshColorButton_->set
+    pushColor();
+  }
 }

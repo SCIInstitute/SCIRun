@@ -64,6 +64,7 @@ namespace SCIRun
         ALGORITHM_PARAMETER_DECL(FacesColoring);
         ALGORITHM_PARAMETER_DECL(VolumeColoring);
         ALGORITHM_PARAMETER_DECL(TextColoring);
+        ALGORITHM_PARAMETER_DECL(TextColor);
         ALGORITHM_PARAMETER_DECL(TextSize);
         ALGORITHM_PARAMETER_DECL(ModuleID);
       }

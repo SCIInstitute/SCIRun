@@ -83,6 +83,7 @@ void ShowFieldVtk::setStateDefaults()
   setStateIntFromAlgo(Parameters::FacesColoring);
   setStateIntFromAlgo(Parameters::VolumeColoring);
   setStateIntFromAlgo(Parameters::TextColoring);
+  setStateStringFromAlgo(Parameters::TextColor);
   setStateIntFromAlgo(Parameters::TextSize);
 }
 
@@ -129,6 +130,7 @@ void ShowFieldVtk::execute()
     setAlgoIntFromState(Parameters::FacesColoring);
     setAlgoIntFromState(Parameters::VolumeColoring);
     setAlgoIntFromState(Parameters::TextColoring);
+    setAlgoStringFromState(Parameters::TextColor);
     setAlgoIntFromState(Parameters::TextSize);
 
     // this is mostly for user feedback for now.
