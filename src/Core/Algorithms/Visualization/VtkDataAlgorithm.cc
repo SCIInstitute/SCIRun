@@ -63,6 +63,7 @@ ALGORITHM_PARAMETER_DEF(VtkVisualization, ShowNodeIndices);
 ALGORITHM_PARAMETER_DEF(VtkVisualization, ShowEdgeIndices);
 ALGORITHM_PARAMETER_DEF(VtkVisualization, ShowFaceIndices);
 ALGORITHM_PARAMETER_DEF(VtkVisualization, ShowCellIndices);
+ALGORITHM_PARAMETER_DEF(VtkVisualization, ShowCoordinates);
 ALGORITHM_PARAMETER_DEF(VtkVisualization, ModuleID);
 ALGORITHM_PARAMETER_DEF(VtkVisualization, NodesColoring);
 ALGORITHM_PARAMETER_DEF(VtkVisualization, EdgesColoring);
@@ -99,6 +100,7 @@ VtkDataAlgorithm::VtkDataAlgorithm()
   addParameter(Parameters::ShowEdgeIndices, false);
   addParameter(Parameters::ShowFaceIndices, false);
   addParameter(Parameters::ShowCellIndices, false);
+  addParameter(Parameters::ShowCoordinates, false);
   addParameter(Parameters::NodesColoring, 1);
   addParameter(Parameters::EdgesColoring, 1);
   addParameter(Parameters::FacesColoring, 1);

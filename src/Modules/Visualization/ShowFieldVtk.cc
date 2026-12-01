@@ -77,6 +77,7 @@ void ShowFieldVtk::setStateDefaults()
   setStateBoolFromAlgo(Parameters::ShowEdgeIndices);
   setStateBoolFromAlgo(Parameters::ShowFaceIndices);
   setStateBoolFromAlgo(Parameters::ShowCellIndices);
+  setStateBoolFromAlgo(Parameters::ShowCoordinates);
   setStateIntFromAlgo(Parameters::ModuleID);
   setStateIntFromAlgo(Parameters::NodesColoring);
   setStateIntFromAlgo(Parameters::EdgesColoring);
@@ -125,6 +126,7 @@ void ShowFieldVtk::execute()
     setAlgoBoolFromState(Parameters::ShowEdgeIndices);
     setAlgoBoolFromState(Parameters::ShowFaceIndices);
     setAlgoBoolFromState(Parameters::ShowCellIndices);
+    setAlgoBoolFromState(Parameters::ShowCoordinates);
     setAlgoIntFromState(Parameters::NodesColoring);
     setAlgoIntFromState(Parameters::EdgesColoring);
     setAlgoIntFromState(Parameters::FacesColoring);

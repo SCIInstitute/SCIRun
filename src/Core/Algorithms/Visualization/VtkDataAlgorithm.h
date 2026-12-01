@@ -59,6 +59,7 @@ namespace SCIRun
         ALGORITHM_PARAMETER_DECL(ShowEdgeIndices);
         ALGORITHM_PARAMETER_DECL(ShowFaceIndices);
         ALGORITHM_PARAMETER_DECL(ShowCellIndices);
+        ALGORITHM_PARAMETER_DECL(ShowCoordinates);
         ALGORITHM_PARAMETER_DECL(NodesColoring);
         ALGORITHM_PARAMETER_DECL(EdgesColoring);
         ALGORITHM_PARAMETER_DECL(FacesColoring);

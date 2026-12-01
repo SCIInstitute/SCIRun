@@ -68,7 +68,8 @@ ShowFieldVtkDialog::ShowFieldVtkDialog(const std::string& name, ModuleStateHandl
   addCheckBoxManager(showEdgeIndicesCheckBox_, ShowEdgeIndices);
   addCheckBoxManager(showFaceIndicesCheckBox_, ShowFaceIndices);
   addCheckBoxManager(showCellIndicesCheckBox_, ShowCellIndices);
-  addRadioButtonGroupManager({ defaultNodeColoringButton_, colormapLookupNodeColoringButton_ }, NodesColoring);
+  addCheckBoxManager(renderIndicesLocationsCheckBox_, ShowCoordinates);
+  addRadioButtonGroupManager({defaultNodeColoringButton_, colormapLookupNodeColoringButton_}, NodesColoring);
   addRadioButtonGroupManager({ defaultEdgeColoringButton_, colormapLookupEdgeColoringButton_ }, EdgesColoring);
   addRadioButtonGroupManager({ defaultFaceColoringButton_, colormapLookupFaceColoringButton_ }, FacesColoring);
   addRadioButtonGroupManager({ defaultVolumeColoringButton_, colormapLookupVolumeColoringButton_ }, VolumeColoring);

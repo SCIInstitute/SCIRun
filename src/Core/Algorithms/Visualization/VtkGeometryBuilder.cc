@@ -1245,6 +1245,7 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addNodeLabels(FieldHandle field, Col
   obj->textStyle.color[1] = static_cast<float>(c.g());
   obj->textStyle.color[2] = static_cast<float>(c.b());
   int coloring = algorithm_.get(Parameters::TextColoring).toInt();
+  bool showCoordinates = algorithm_.get(VtkVisualization::Parameters::ShowCoordinates).toBool();
 
   auto vmesh = field->vmesh();
 
@@ -1253,7 +1254,16 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addNodeLabels(FieldHandle field, Col
     Point p;
     vmesh->get_center(p, i);
 
-    obj->textLabels.push_back({p, std::to_string(i)});
+    if (showCoordinates)
+    {
+      std::ostringstream oss;
+      oss << std::fixed << std::setprecision(2) << "[" << p.x() << ", " << p.y() << ", " << p.z() << "]";
+      obj->textLabels.push_back({p, oss.str()});
+    }
+    else
+    {
+      obj->textLabels.push_back({p, std::to_string(i)});
+    }
   }
 
   return obj;
@@ -1269,6 +1279,7 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addEdgeLabels(FieldHandle field, Col
   obj->textStyle.color[1] = static_cast<float>(c.g());
   obj->textStyle.color[2] = static_cast<float>(c.b());
   int coloring = algorithm_.get(Parameters::TextColoring).toInt();
+  bool showCoordinates = algorithm_.get(VtkVisualization::Parameters::ShowCoordinates).toBool();
 
   auto vmesh = field->vmesh();
   vmesh->synchronize(Mesh::EDGES_E);
@@ -1278,7 +1289,16 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addEdgeLabels(FieldHandle field, Col
     Point p;
     vmesh->get_center(p, i);
 
-    obj->textLabels.push_back({p, std::to_string(i)});
+    if (showCoordinates)
+    {
+      std::ostringstream oss;
+      oss << std::fixed << std::setprecision(2) << "[" << p.x() << ", " << p.y() << ", " << p.z() << "]";
+      obj->textLabels.push_back({p, oss.str()});
+    }
+    else
+    {
+      obj->textLabels.push_back({p, std::to_string(i)});
+    }
   }
 
   return obj;
@@ -1294,6 +1314,7 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addFaceLabels(FieldHandle field, Col
   obj->textStyle.color[1] = static_cast<float>(c.g());
   obj->textStyle.color[2] = static_cast<float>(c.b());
   int coloring = algorithm_.get(Parameters::TextColoring).toInt();
+  bool showCoordinates = algorithm_.get(VtkVisualization::Parameters::ShowCoordinates).toBool();
 
   auto vmesh = field->vmesh();
   vmesh->synchronize(Mesh::FACES_E);
@@ -1303,7 +1324,16 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addFaceLabels(FieldHandle field, Col
     Point p;
     vmesh->get_center(p, i);
 
-    obj->textLabels.push_back({p, std::to_string(i)});
+    if (showCoordinates)
+    {
+      std::ostringstream oss;
+      oss << std::fixed << std::setprecision(2) << "[" << p.x() << ", " << p.y() << ", " << p.z() << "]";
+      obj->textLabels.push_back({p, oss.str()});
+    }
+    else
+    {
+      obj->textLabels.push_back({p, std::to_string(i)});
+    }
   }
 
   return obj;
@@ -1319,6 +1349,7 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addCellLabels(FieldHandle field, Col
   obj->textStyle.color[1] = static_cast<float>(c.g());
   obj->textStyle.color[2] = static_cast<float>(c.b());
   int coloring = algorithm_.get(Parameters::TextColoring).toInt();
+  bool showCoordinates = algorithm_.get(VtkVisualization::Parameters::ShowCoordinates).toBool();
 
   auto vmesh = field->vmesh();
 
@@ -1327,7 +1358,16 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addCellLabels(FieldHandle field, Col
     Point p;
     vmesh->get_center(p, i);
 
-    obj->textLabels.push_back({p, std::to_string(i)});
+    if (showCoordinates)
+    {
+      std::ostringstream oss;
+      oss << std::fixed << std::setprecision(2) << "[" << p.x() << ", " << p.y() << ", " << p.z() << "]";
+      obj->textLabels.push_back({p, oss.str()});
+    }
+    else
+    {
+      obj->textLabels.push_back({p, std::to_string(i)});
+    }
   }
 
   return obj;
