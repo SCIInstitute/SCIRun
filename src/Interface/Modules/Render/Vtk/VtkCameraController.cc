@@ -137,10 +137,9 @@ namespace Render {
 
     double factor = std::pow(1.0 + zoomSpeed_, amount);
     double distance = camera_->GetDistance();
-    const double minDistance = 1.0; // Minimum distance to maintain to focal point
 
     // If zooming in would put us too close to the focal point, shift the focal point forward
-    if (factor > 1.0 && (distance / factor) < minDistance)
+    if (factor > 1.0 && (distance / factor) < minZoomDistance_)
     {
       double pos[3], fp[3], dop[3];
       camera_->GetPosition(pos);
@@ -148,11 +147,11 @@ namespace Render {
       camera_->GetDirectionOfProjection(dop);
 
       // Move camera forward by a step proportional to minDistance
-      double step = minDistance * (factor - 1.0);
+      double step = minZoomDistance_ * (factor - 1.0);
       for (int i = 0; i < 3; ++i)
       {
         pos[i] += dop[i] * step;
-        fp[i] = pos[i] + dop[i] * minDistance;
+        fp[i] = pos[i] + dop[i] * minZoomDistance_;
       }
 
       camera_->SetPosition(pos);

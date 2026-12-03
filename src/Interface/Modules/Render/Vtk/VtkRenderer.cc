@@ -187,6 +187,14 @@ void VtkRenderer::updateGeometries(const std::vector<VtkGeometryObjectHandle>& g
     renderer_->ResetCamera();
     first_update_ = false;
   }
+
+  double bounds[6];
+  renderer_->ComputeVisiblePropBounds(bounds);
+  double diag = std::sqrt(
+      std::pow(bounds[1] - bounds[0], 2) +
+      std::pow(bounds[3] - bounds[2], 2) +
+      std::pow(bounds[5] - bounds[4], 2));
+  cameraController_.setMinZoomDistance(static_cast<float>(diag * 0.01));
 }
 
 void VtkRenderer::updateClippingPlanes(const std::vector<Core::Datatypes::ClippingPlane>& planes)

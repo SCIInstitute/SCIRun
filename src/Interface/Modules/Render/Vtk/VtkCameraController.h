@@ -57,10 +57,12 @@ class VtkCameraController
         void setRotationSpeed(float speed) { rotationSpeed_ = speed; }
         void setPanSpeed(float speed) { panSpeed_ = speed; }
         void setZoomSpeed(float speed) { zoomSpeed_ = speed; }
+        void setMinZoomDistance(float distance) { minZoomDistance_ = distance; }
 
         float rotationSpeed() const { return rotationSpeed_; }
         float panSpeed() const { return panSpeed_; }
         float zoomSpeed() const { return zoomSpeed_; }
+        float minZoomDistance() const { return minZoomDistance_; }
 
        private:
         void rotate(float dx, float dy);
@@ -81,6 +83,7 @@ class VtkCameraController
         float rotationSpeed_{0.5f};
         float panSpeed_{0.01f};
         float zoomSpeed_{0.001f};
+        float minZoomDistance_{1.0f};  // Minimum distance to maintain to focal point
       };
 
     }
