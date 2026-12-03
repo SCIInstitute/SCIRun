@@ -1,0 +1,79 @@
+# SCIRun physical -> logical architecture map. Checked by scripts/archmap.py.
+#
+# One row per directory prefix; the longest prefix owns a directory.
+# Test directories (Tests/, Test/) belong to the row that owns their parent.
+#
+#   path      directory under @root, as #include paths spell it
+#   logical   dotted name. It is the namespace tree and the repo slider at once:
+#             cut at depth 1 = 3 repos, depth 2 = components, depth 3 = packages.
+#   layer     an include may only point at the same or a lower layer.
+#             Same layer is allowed; cycles there are caught separately.
+#   namespace the C++ namespace this directory should declare (not yet checked).
+#
+# Moving a directory on disk changes the path column only. Re-homing it
+# logically changes the logical column only. Neither needs the other.
+
+@root ../../src
+@skip Externals Resources ExampleNets Documentation Samples include
+
+# path                               logical                          layer  namespace
+# ---- foundation: no dataflow, no GUI. Usable as a plain C++ library. ----
+Core/Utils                           foundation.base.utils            0      SCIRun::Core::Utility
+Core/Logging                         foundation.base.logging          0      SCIRun::Core::Logging
+Core/Exceptions                      foundation.base.exceptions       0      SCIRun::Core
+Core/Thread                          foundation.base.thread           0      SCIRun::Core::Thread
+Core/Containers                      foundation.base.containers       0      SCIRun::Core
+Core/Math                            foundation.base.math             0      SCIRun::Core::Math
+Core/GeometryPrimitives              foundation.base.geometry         0      SCIRun::Core::Geometry
+Core/Persistent                      foundation.base.persistent       0      SCIRun
+Core/XMLUtil                         foundation.base.xml              0      SCIRun
+Core/Datatypes/Legacy/Base           foundation.base.legacy           0      SCIRun
+Core/CommandLine                     foundation.base.cli              0      SCIRun::Core::CommandLine
+Core/Algorithms/Factory/Generator    foundation.tools.codegen         0      SCIRun::Core::Algorithms
+Modules/Factory/Generator            foundation.tools.codegen         0      SCIRun::Modules::Factory
+Testing/Utils                        foundation.testkit.utils         3      SCIRun::TestUtils
+
+Core/Datatypes                       foundation.data.datatypes        1      SCIRun::Core::Datatypes
+Core/Basis                           foundation.data.basis            1      SCIRun::Core::Basis
+Core/Parser                          foundation.data.parser           1      SCIRun
+Core/Matlab                          foundation.io.matlab             1      SCIRun::MatlabIO
+Core/ImportExport                    foundation.io.importexport       1      SCIRun
+Core/DatabaseManager                 foundation.io.database           1      SCIRun::Core::Database
+
+Graphics/Datatypes                   foundation.graphics.datatypes    2      SCIRun::Graphics::Datatypes
+Graphics/Glyphs                      foundation.graphics.glyphs       2      SCIRun::Graphics
+Graphics/Widgets                     foundation.graphics.widgets      2      SCIRun::Graphics::Datatypes
+
+Core/Algorithms                      foundation.algorithms.core       3      SCIRun::Core::Algorithms
+Core/Algorithms/Legacy               foundation.algorithms.legacy     3      SCIRun::Core::Algorithms
+Core/Algorithms/BrainStimulator      foundation.algorithms.brainstim  3      SCIRun::Core::Algorithms::BrainStimulator
+Core/Algorithms/Factory              foundation.algorithms.factory    3      SCIRun::Core::Algorithms
+Core/Algorithms/Template             foundation.examples.template     4      SCIRun::Core::Algorithms
+Core/IEPlugin                        foundation.io.plugins            4      SCIRun
+
+# ---- engine: the dataflow runtime and the modules that run in it. ----
+Dataflow                             engine.dataflow.core             5      SCIRun::Dataflow
+Dataflow/Engine                      engine.dataflow.engine           5      SCIRun::Dataflow::Engine
+Dataflow/Network                     engine.dataflow.network          5      SCIRun::Dataflow::Networks
+Dataflow/Serialization               engine.dataflow.serialization    5      SCIRun::Dataflow::Networks
+Dataflow/State                       engine.dataflow.state            5      SCIRun::Dataflow::State
+Core/Command                         engine.dataflow.command          5      SCIRun::Core::Commands
+Core/Python                          engine.dataflow.python           5      SCIRun::Core::Python
+Dataflow/Engine/Python               engine.dataflow.python           5      SCIRun::Dataflow::Engine
+Core/Application/Preferences         engine.dataflow.preferences      5      SCIRun::Core
+
+Modules                              engine.modules.core              6      SCIRun::Modules
+Modules/Factory                      engine.modules.factory           6      SCIRun::Modules::Factory
+Modules/Legacy                       engine.modules.legacy            6      SCIRun::Modules
+Modules/Python                       engine.modules.python            6      SCIRun::Modules::Python
+Testing/ModuleTestBase               engine.testkit.modules           7      SCIRun::Testing
+Modules/Template                     engine.examples.template         7      SCIRun::Modules
+
+# ---- app: everything that is one executable rather than a library. ----
+Core/Application                     app.shell.application            8      SCIRun::Core
+Core/ConsoleApplication              app.shell.console                8      SCIRun::Core::Console
+Interface                            app.gui.core                     9      SCIRun::Gui
+Interface/Application                app.gui.application              9      SCIRun::Gui
+Interface/Modules                    app.gui.modules                  9      SCIRun::Gui
+Main                                 app.main.scirun                  10     SCIRun
+Testing                              app.testing.regression           10     SCIRun::Testing
