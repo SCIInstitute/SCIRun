@@ -169,7 +169,6 @@ void VtkRenderer::updateGeometries(const std::vector<VtkGeometryObjectHandle>& g
 
   renderer_->RemoveAllViewProps();
   actors_.clear();
-  textActors_.clear();
 
   surfaceMappers_.clear();
   volumeMappers_.clear();
@@ -1255,6 +1254,18 @@ void sampleColorMap(const VtkGeometryObject::TransferFunc& tfn, double scalar, d
 
 void VtkRenderer::renderTextLabels(const VtkGeometryObjectHandle& geo)
 {
+    if (geo->tfn.fromColorMap)
+    {
+      renderTextAsActors(geo);
+    }
+    else
+    {
+      renderTextAsHierarchy(geo);
+    }
+}
+
+void VtkRenderer::renderTextAsActors(const Core::Datatypes::VtkGeometryObjectHandle& geo)
+{
   for (const auto& label : geo->textLabels)
   {
     auto actor = vtkSmartPointer<vtkBillboardTextActor3D>::New();
@@ -1267,49 +1278,61 @@ void VtkRenderer::renderTextLabels(const VtkGeometryObjectHandle& geo)
 
     prop->SetFontSize(static_cast<int>(geo->textStyle.size));
 
-    if (geo->tfn.fromColorMap)
-    {
-      double scalar = label.scalar;
+    double scalar = label.scalar;
 
-      double r, g, b;
-      sampleColorMap(geo->tfn, scalar, r, g, b);
+    double r, g, b;
+    sampleColorMap(geo->tfn, scalar, r, g, b);
 
-      prop->SetColor(r, g, b);
-    }
-    else
-    {
-      prop->SetColor(geo->textStyle.color[0], geo->textStyle.color[1], geo->textStyle.color[2]);
-    }
+    prop->SetColor(r, g, b);
 
     renderer_->AddActor(actor);
-
-    //textActors_.push_back(actor);
   }
 }
-//void VtkRenderer::renderTextLabels(const VtkGeometryObjectHandle& geo)
-//{
-//  for (const auto& label : geo->textLabels)
-//  {
-//    double world[4] = {label.position.x(), label.position.y(), label.position.z(), 1.0};
-//
-//    renderer_->SetWorldPoint(world);
-//    renderer_->WorldToDisplay();
-//
-//    double display[3];
-//    renderer_->GetDisplayPoint(display);
-//
-//    auto actor = vtkSmartPointer<vtkTextActor>::New();
-//
-//    actor->SetInput(label.text.c_str());
-//    actor->SetPosition(display[0], display[1]);
-//
-//    auto prop = actor->GetTextProperty();
-//    prop->SetFontSize(static_cast<int>(geo->textStyle.size));
-//    prop->SetColor(geo->textStyle.color[0], geo->textStyle.color[1], geo->textStyle.color[2]);
-//
-//    renderer_->AddActor2D(actor);
-//  }
-//}
+
+void VtkRenderer::renderTextAsHierarchy(const Core::Datatypes::VtkGeometryObjectHandle& geo)
+{
+  auto points = vtkSmartPointer<vtkPoints>::New();
+
+  auto labels = vtkSmartPointer<vtkStringArray>::New();
+  labels->SetName("labels");
+
+  for (const auto& label : geo->textLabels)
+  {
+    points->InsertNextPoint(label.position.x(), label.position.y(), label.position.z());
+
+    labels->InsertNextValue(label.text);
+  }
+
+  auto polyData = vtkSmartPointer<vtkPolyData>::New();
+  polyData->SetPoints(points);
+  polyData->GetPointData()->AddArray(labels);
+
+  auto hierarchy = vtkSmartPointer<vtkPointSetToLabelHierarchy>::New();
+
+  hierarchy->SetInputData(polyData);
+  hierarchy->SetLabelArrayName("labels");
+
+  auto textProp = vtkSmartPointer<vtkTextProperty>::New();
+
+  textProp->SetFontSize(static_cast<int>(geo->textStyle.size));
+
+  textProp->SetColor(
+      geo->textStyle.color[0],
+      geo->textStyle.color[1],
+      geo->textStyle.color[2]);
+
+  hierarchy->SetTextProperty(textProp);
+
+  auto mapper = vtkSmartPointer<vtkLabelPlacementMapper>::New();
+
+  mapper->SetInputConnection(hierarchy->GetOutputPort());
+
+  auto actor = vtkSmartPointer<vtkActor2D>::New();
+
+  actor->SetMapper(mapper);
+
+  renderer_->AddActor(actor);
+}
 
 void VtkRenderer::applyMaterial(vtkActor* actor, const VtkGeometryObject::Material& mat)
 {
