@@ -568,7 +568,7 @@
 					</module>
 					<state>
 						<stateMap>
-							<count>13</count>
+							<count>30</count>
 							<item_version>0</item_version>
 							<item>
 								<first>
@@ -620,13 +620,97 @@
 							</item>
 							<item>
 								<first>
+									<name>EdgeRadius</name>
+								</first>
+								<second>
+									<name>EdgeRadius</name>
+									<value object_id="_46">
+										<which>1</which>
+										<value>1.00000000000000006e-01</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
+									<name>EdgeResolution</name>
+								</first>
+								<second>
+									<name>EdgeResolution</name>
+									<value object_id="_47">
+										<which>0</which>
+										<value>20</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
+									<name>EdgesColoring</name>
+								</first>
+								<second>
+									<name>EdgesColoring</name>
+									<value object_id="_48">
+										<which>0</which>
+										<value>1</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
+									<name>FacesColoring</name>
+								</first>
+								<second>
+									<name>FacesColoring</name>
+									<value object_id="_49">
+										<which>0</which>
+										<value>1</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
 									<name>ModuleID</name>
 								</first>
 								<second>
 									<name>ModuleID</name>
-									<value object_id="_46">
+									<value object_id="_50">
 										<which>0</which>
-										<value>3</value>
+										<value>1</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
+									<name>NodeRadius</name>
+								</first>
+								<second>
+									<name>NodeRadius</name>
+									<value object_id="_51">
+										<which>1</which>
+										<value>1.00000000000000006e-01</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
+									<name>NodeResolution</name>
+								</first>
+								<second>
+									<name>NodeResolution</name>
+									<value object_id="_52">
+										<which>0</which>
+										<value>6</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
+									<name>NodesColoring</name>
+								</first>
+								<second>
+									<name>NodesColoring</name>
+									<value object_id="_53">
+										<which>0</which>
+										<value>1</value>
 									</value>
 								</second>
 							</item>
@@ -636,7 +720,7 @@
 								</first>
 								<second>
 									<name>ProgrammableInputPortEnabled</name>
-									<value object_id="_47">
+									<value object_id="_54">
 										<which>3</which>
 										<value>0</value>
 									</value>
@@ -648,7 +732,7 @@
 								</first>
 								<second>
 									<name>Radius</name>
-									<value object_id="_48">
+									<value object_id="_55">
 										<which>1</which>
 										<value>1.00000000000000006e-01</value>
 									</value>
@@ -660,9 +744,57 @@
 								</first>
 								<second>
 									<name>ShowAllFaces</name>
-									<value object_id="_49">
+									<value object_id="_56">
 										<which>3</which>
 										<value>1</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
+									<name>ShowCellIndices</name>
+								</first>
+								<second>
+									<name>ShowCellIndices</name>
+									<value object_id="_57">
+										<which>3</which>
+										<value>0</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
+									<name>ShowCoordinates</name>
+								</first>
+								<second>
+									<name>ShowCoordinates</name>
+									<value object_id="_58">
+										<which>3</which>
+										<value>0</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
+									<name>ShowDataValues</name>
+								</first>
+								<second>
+									<name>ShowDataValues</name>
+									<value object_id="_59">
+										<which>3</which>
+										<value>0</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
+									<name>ShowEdgeIndices</name>
+								</first>
+								<second>
+									<name>ShowEdgeIndices</name>
+									<value object_id="_60">
+										<which>3</which>
+										<value>0</value>
 									</value>
 								</second>
 							</item>
@@ -672,7 +804,19 @@
 								</first>
 								<second>
 									<name>ShowEdges</name>
-									<value object_id="_50">
+									<value object_id="_61">
+										<which>3</which>
+										<value>0</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
+									<name>ShowFaceIndices</name>
+								</first>
+								<second>
+									<name>ShowFaceIndices</name>
+									<value object_id="_62">
 										<which>3</which>
 										<value>0</value>
 									</value>
@@ -684,7 +828,7 @@
 								</first>
 								<second>
 									<name>ShowFaces</name>
-									<value object_id="_51">
+									<value object_id="_63">
 										<which>3</which>
 										<value>1</value>
 									</value>
@@ -692,11 +836,23 @@
 							</item>
 							<item>
 								<first>
+									<name>ShowNodeIndices</name>
+								</first>
+								<second>
+									<name>ShowNodeIndices</name>
+									<value object_id="_64">
+										<which>3</which>
+										<value>0</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
 									<name>ShowNodes</name>
 								</first>
 								<second>
 									<name>ShowNodes</name>
-									<value object_id="_52">
+									<value object_id="_65">
 										<which>3</which>
 										<value>0</value>
 									</value>
@@ -708,9 +864,45 @@
 								</first>
 								<second>
 									<name>ShowVolume</name>
-									<value object_id="_53">
+									<value object_id="_66">
 										<which>3</which>
 										<value>0</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
+									<name>TextColor</name>
+								</first>
+								<second>
+									<name>TextColor</name>
+									<value object_id="_67">
+										<which>2</which>
+										<value>Color(1,1,1)</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
+									<name>TextColoring</name>
+								</first>
+								<second>
+									<name>TextColoring</name>
+									<value object_id="_68">
+										<which>0</which>
+										<value>1</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
+									<name>TextSize</name>
+								</first>
+								<second>
+									<name>TextSize</name>
+									<value object_id="_69">
+										<which>0</which>
+										<value>8</value>
 									</value>
 								</second>
 							</item>
@@ -720,8 +912,20 @@
 								</first>
 								<second>
 									<name>UseNormals</name>
-									<value object_id="_54">
+									<value object_id="_70">
 										<which>3</which>
+										<value>1</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
+									<name>VolumeColoring</name>
+								</first>
+								<second>
+									<name>VolumeColoring</name>
+									<value object_id="_71">
+										<which>0</which>
 										<value>1</value>
 									</value>
 								</second>
@@ -740,7 +944,7 @@
 					</module>
 					<state>
 						<stateMap>
-							<count>62</count>
+							<count>69</count>
 							<item_version>0</item_version>
 							<item>
 								<first>
@@ -748,7 +952,7 @@
 								</first>
 								<second>
 									<name>AOSamples</name>
-									<value object_id="_55">
+									<value object_id="_72">
 										<which>0</which>
 										<value>1</value>
 									</value>
@@ -760,7 +964,7 @@
 								</first>
 								<second>
 									<name>Ambient</name>
-									<value object_id="_56">
+									<value object_id="_73">
 										<which>1</which>
 										<value>2.00000000000000011e-01</value>
 									</value>
@@ -772,7 +976,7 @@
 								</first>
 								<second>
 									<name>AmbientLightColor</name>
-									<value object_id="_57">
+									<value object_id="_74">
 										<which>2</which>
 										<value>Color(1,1,1)</value>
 									</value>
@@ -784,7 +988,7 @@
 								</first>
 								<second>
 									<name>AmbientLightIntensity</name>
-									<value object_id="_58">
+									<value object_id="_75">
 										<which>1</which>
 										<value>1.00000000000000006e-01</value>
 									</value>
@@ -796,7 +1000,7 @@
 								</first>
 								<second>
 									<name>AutoRotationRate</name>
-									<value object_id="_59">
+									<value object_id="_76">
 										<which>1</which>
 										<value>2.50000000000000014e-02</value>
 									</value>
@@ -808,7 +1012,7 @@
 								</first>
 								<second>
 									<name>BackgroundColor</name>
-									<value object_id="_60">
+									<value object_id="_77">
 										<which>2</which>
 										<value>Color(0.1,0.2,0.4)</value>
 									</value>
@@ -820,7 +1024,7 @@
 								</first>
 								<second>
 									<name>CameraViewAtX</name>
-									<value object_id="_61">
+									<value object_id="_78">
 										<which>1</which>
 										<value>0.00000000000000000e+00</value>
 									</value>
@@ -832,7 +1036,7 @@
 								</first>
 								<second>
 									<name>CameraViewAtY</name>
-									<value object_id="_62">
+									<value object_id="_79">
 										<which>1</which>
 										<value>0.00000000000000000e+00</value>
 									</value>
@@ -844,7 +1048,7 @@
 								</first>
 								<second>
 									<name>CameraViewAtZ</name>
-									<value object_id="_63">
+									<value object_id="_80">
 										<which>1</which>
 										<value>0.00000000000000000e+00</value>
 									</value>
@@ -856,7 +1060,7 @@
 								</first>
 								<second>
 									<name>CameraViewFromX</name>
-									<value object_id="_64">
+									<value object_id="_81">
 										<which>1</which>
 										<value>1.00000000000000000e+01</value>
 									</value>
@@ -868,7 +1072,7 @@
 								</first>
 								<second>
 									<name>CameraViewFromY</name>
-									<value object_id="_65">
+									<value object_id="_82">
 										<which>1</which>
 										<value>1.00000000000000000e+01</value>
 									</value>
@@ -880,7 +1084,7 @@
 								</first>
 								<second>
 									<name>CameraViewFromZ</name>
-									<value object_id="_66">
+									<value object_id="_83">
 										<which>1</which>
 										<value>0.00000000000000000e+00</value>
 									</value>
@@ -892,7 +1096,7 @@
 								</first>
 								<second>
 									<name>CameraViewUpX</name>
-									<value object_id="_67">
+									<value object_id="_84">
 										<which>1</which>
 										<value>0.00000000000000000e+00</value>
 									</value>
@@ -904,7 +1108,7 @@
 								</first>
 								<second>
 									<name>CameraViewUpY</name>
-									<value object_id="_68">
+									<value object_id="_85">
 										<which>1</which>
 										<value>0.00000000000000000e+00</value>
 									</value>
@@ -916,7 +1120,7 @@
 								</first>
 								<second>
 									<name>CameraViewUpZ</name>
-									<value object_id="_69">
+									<value object_id="_86">
 										<which>1</which>
 										<value>1.00000000000000000e+00</value>
 									</value>
@@ -928,7 +1132,7 @@
 								</first>
 								<second>
 									<name>Diffuse</name>
-									<value object_id="_70">
+									<value object_id="_87">
 										<which>1</which>
 										<value>1.00000000000000000e+00</value>
 									</value>
@@ -940,7 +1144,7 @@
 								</first>
 								<second>
 									<name>DirectionalLightAzimuth</name>
-									<value object_id="_71">
+									<value object_id="_88">
 										<which>0</which>
 										<value>80</value>
 									</value>
@@ -952,7 +1156,7 @@
 								</first>
 								<second>
 									<name>DirectionalLightColor</name>
-									<value object_id="_72">
+									<value object_id="_89">
 										<which>2</which>
 										<value>Color(1,1,1)</value>
 									</value>
@@ -964,7 +1168,7 @@
 								</first>
 								<second>
 									<name>DirectionalLightElevation</name>
-									<value object_id="_73">
+									<value object_id="_90">
 										<which>0</which>
 										<value>65</value>
 									</value>
@@ -976,7 +1180,7 @@
 								</first>
 								<second>
 									<name>DirectionalLightIntensity</name>
-									<value object_id="_74">
+									<value object_id="_91">
 										<which>1</which>
 										<value>1.00000000000000000e+00</value>
 									</value>
@@ -988,7 +1192,7 @@
 								</first>
 								<second>
 									<name>Emission</name>
-									<value object_id="_75">
+									<value object_id="_92">
 										<which>1</which>
 										<value>0.00000000000000000e+00</value>
 									</value>
@@ -1000,7 +1204,7 @@
 								</first>
 								<second>
 									<name>FogColor</name>
-									<value object_id="_76">
+									<value object_id="_93">
 										<which>2</which>
 										<value>Color(0,0,255)</value>
 									</value>
@@ -1012,7 +1216,7 @@
 								</first>
 								<second>
 									<name>FogEnd</name>
-									<value object_id="_77">
+									<value object_id="_94">
 										<which>1</which>
 										<value>7.09999999999999964e-01</value>
 									</value>
@@ -1024,7 +1228,7 @@
 								</first>
 								<second>
 									<name>FogOn</name>
-									<value object_id="_78">
+									<value object_id="_95">
 										<which>3</which>
 										<value>0</value>
 									</value>
@@ -1036,7 +1240,7 @@
 								</first>
 								<second>
 									<name>FogStart</name>
-									<value object_id="_79">
+									<value object_id="_96">
 										<which>1</which>
 										<value>0.00000000000000000e+00</value>
 									</value>
@@ -1048,7 +1252,7 @@
 								</first>
 								<second>
 									<name>FrameWriterFilename</name>
-									<value object_id="_80">
+									<value object_id="_97">
 										<which>2</which>
 										<value>frames.png</value>
 									</value>
@@ -1056,13 +1260,37 @@
 							</item>
 							<item>
 								<first>
+									<name>HasNewGeometry</name>
+								</first>
+								<second>
+									<name>HasNewGeometry</name>
+									<value object_id="_98">
+										<which>3</which>
+										<value>1</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
 									<name>InvertZoom</name>
 								</first>
 								<second>
 									<name>InvertZoom</name>
-									<value object_id="_81">
+									<value object_id="_99">
 										<which>3</which>
 										<value>0</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
+									<name>IsFloating</name>
+								</first>
+								<second>
+									<name>IsFloating</name>
+									<value object_id="_100">
+										<which>3</which>
+										<value>1</value>
 									</value>
 								</second>
 							</item>
@@ -1072,7 +1300,7 @@
 								</first>
 								<second>
 									<name>ObjectsOnly</name>
-									<value object_id="_82">
+									<value object_id="_101">
 										<which>3</which>
 										<value>1</value>
 									</value>
@@ -1084,7 +1312,7 @@
 								</first>
 								<second>
 									<name>ProbeX</name>
-									<value object_id="_83">
+									<value object_id="_102">
 										<which>1</which>
 										<value>0.00000000000000000e+00</value>
 									</value>
@@ -1096,7 +1324,7 @@
 								</first>
 								<second>
 									<name>ProbeY</name>
-									<value object_id="_84">
+									<value object_id="_103">
 										<which>1</which>
 										<value>0.00000000000000000e+00</value>
 									</value>
@@ -1108,7 +1336,7 @@
 								</first>
 								<second>
 									<name>ProbeZ</name>
-									<value object_id="_85">
+									<value object_id="_104">
 										<which>1</which>
 										<value>0.00000000000000000e+00</value>
 									</value>
@@ -1120,7 +1348,7 @@
 								</first>
 								<second>
 									<name>ProgrammableInputPortEnabled</name>
-									<value object_id="_86">
+									<value object_id="_105">
 										<which>3</which>
 										<value>0</value>
 									</value>
@@ -1132,7 +1360,7 @@
 								</first>
 								<second>
 									<name>RendererChoice</name>
-									<value object_id="_87">
+									<value object_id="_106">
 										<which>2</which>
 										<value>scivis</value>
 									</value>
@@ -1144,7 +1372,7 @@
 								</first>
 								<second>
 									<name>SamplesPerPixel</name>
-									<value object_id="_88">
+									<value object_id="_107">
 										<which>0</which>
 										<value>1</value>
 									</value>
@@ -1156,7 +1384,7 @@
 								</first>
 								<second>
 									<name>ScaleBarFontSize</name>
-									<value object_id="_89">
+									<value object_id="_108">
 										<which>0</which>
 										<value>8</value>
 									</value>
@@ -1168,7 +1396,7 @@
 								</first>
 								<second>
 									<name>ScaleBarHeight</name>
-									<value object_id="_90">
+									<value object_id="_109">
 										<which>1</which>
 										<value>1.00000000000000000e+00</value>
 									</value>
@@ -1180,7 +1408,7 @@
 								</first>
 								<second>
 									<name>ScaleBarLength</name>
-									<value object_id="_91">
+									<value object_id="_110">
 										<which>1</which>
 										<value>1.00000000000000000e+00</value>
 									</value>
@@ -1192,7 +1420,7 @@
 								</first>
 								<second>
 									<name>ScaleBarLineColor</name>
-									<value object_id="_92">
+									<value object_id="_111">
 										<which>1</which>
 										<value>1.00000000000000000e+00</value>
 									</value>
@@ -1204,7 +1432,7 @@
 								</first>
 								<second>
 									<name>ScaleBarLineWidth</name>
-									<value object_id="_93">
+									<value object_id="_112">
 										<which>1</which>
 										<value>1.00000000000000000e+00</value>
 									</value>
@@ -1216,7 +1444,7 @@
 								</first>
 								<second>
 									<name>ScaleBarMultiplier</name>
-									<value object_id="_94">
+									<value object_id="_113">
 										<which>1</which>
 										<value>1.00000000000000000e+00</value>
 									</value>
@@ -1228,7 +1456,7 @@
 								</first>
 								<second>
 									<name>ScaleBarNumTicks</name>
-									<value object_id="_95">
+									<value object_id="_114">
 										<which>0</which>
 										<value>11</value>
 									</value>
@@ -1240,7 +1468,7 @@
 								</first>
 								<second>
 									<name>ScaleBarUnitValue</name>
-									<value object_id="_96">
+									<value object_id="_115">
 										<which>2</which>
 										<value>mm</value>
 									</value>
@@ -1252,7 +1480,7 @@
 								</first>
 								<second>
 									<name>ScreenshotDirectory</name>
-									<value object_id="_97">
+									<value object_id="_116">
 										<which>2</which>
 										<value></value>
 									</value>
@@ -1264,7 +1492,7 @@
 								</first>
 								<second>
 									<name>SeparateModelPerObject</name>
-									<value object_id="_98">
+									<value object_id="_117">
 										<which>3</which>
 										<value>0</value>
 									</value>
@@ -1276,7 +1504,7 @@
 								</first>
 								<second>
 									<name>Shine</name>
-									<value object_id="_99">
+									<value object_id="_118">
 										<which>1</which>
 										<value>5.00000000000000000e-01</value>
 									</value>
@@ -1288,7 +1516,7 @@
 								</first>
 								<second>
 									<name>ShowAmbientLight</name>
-									<value object_id="_100">
+									<value object_id="_119">
 										<which>3</which>
 										<value>1</value>
 									</value>
@@ -1300,7 +1528,7 @@
 								</first>
 								<second>
 									<name>ShowDirectionalLight</name>
-									<value object_id="_101">
+									<value object_id="_120">
 										<which>3</which>
 										<value>1</value>
 									</value>
@@ -1312,7 +1540,7 @@
 								</first>
 								<second>
 									<name>ShowFrameRate</name>
-									<value object_id="_102">
+									<value object_id="_121">
 										<which>3</which>
 										<value>0</value>
 									</value>
@@ -1324,7 +1552,7 @@
 								</first>
 								<second>
 									<name>ShowPlane</name>
-									<value object_id="_103">
+									<value object_id="_122">
 										<which>3</which>
 										<value>1</value>
 									</value>
@@ -1336,7 +1564,7 @@
 								</first>
 								<second>
 									<name>ShowProbe</name>
-									<value object_id="_104">
+									<value object_id="_123">
 										<which>3</which>
 										<value>0</value>
 									</value>
@@ -1348,7 +1576,7 @@
 								</first>
 								<second>
 									<name>ShowRenderAnnotations</name>
-									<value object_id="_105">
+									<value object_id="_124">
 										<which>3</which>
 										<value>0</value>
 									</value>
@@ -1360,7 +1588,7 @@
 								</first>
 								<second>
 									<name>ShowScaleBar</name>
-									<value object_id="_106">
+									<value object_id="_125">
 										<which>3</which>
 										<value>0</value>
 									</value>
@@ -1372,7 +1600,19 @@
 								</first>
 								<second>
 									<name>ShowShadows</name>
-									<value object_id="_107">
+									<value object_id="_126">
+										<which>3</which>
+										<value>1</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
+									<name>ShowViewer</name>
+								</first>
+								<second>
+									<name>ShowViewer</name>
+									<value object_id="_127">
 										<which>3</which>
 										<value>1</value>
 									</value>
@@ -1384,7 +1624,7 @@
 								</first>
 								<second>
 									<name>Specular</name>
-									<value object_id="_108">
+									<value object_id="_128">
 										<which>1</which>
 										<value>2.99999999999999989e-01</value>
 									</value>
@@ -1396,7 +1636,7 @@
 								</first>
 								<second>
 									<name>SubsampleDuringInteraction</name>
-									<value object_id="_109">
+									<value object_id="_129">
 										<which>3</which>
 										<value>0</value>
 									</value>
@@ -1408,7 +1648,7 @@
 								</first>
 								<second>
 									<name>ToolBarAdvancedPosition</name>
-									<value object_id="_110">
+									<value object_id="_130">
 										<which>0</which>
 										<value>2</value>
 									</value>
@@ -1420,7 +1660,7 @@
 								</first>
 								<second>
 									<name>ToolBarMainPosition</name>
-									<value object_id="_111">
+									<value object_id="_131">
 										<which>0</which>
 										<value>4</value>
 									</value>
@@ -1432,7 +1672,7 @@
 								</first>
 								<second>
 									<name>ToolBarRenderPosition</name>
-									<value object_id="_112">
+									<value object_id="_132">
 										<which>0</which>
 										<value>1</value>
 									</value>
@@ -1444,7 +1684,7 @@
 								</first>
 								<second>
 									<name>UseBGColor</name>
-									<value object_id="_113">
+									<value object_id="_133">
 										<which>3</which>
 										<value>1</value>
 									</value>
@@ -1456,7 +1696,7 @@
 								</first>
 								<second>
 									<name>ViewerHeight</name>
-									<value object_id="_114">
+									<value object_id="_134">
 										<which>0</which>
 										<value>600</value>
 									</value>
@@ -1468,9 +1708,57 @@
 								</first>
 								<second>
 									<name>ViewerWidth</name>
-									<value object_id="_115">
+									<value object_id="_135">
 										<which>0</which>
 										<value>800</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
+									<name>WindowPositionX</name>
+								</first>
+								<second>
+									<name>WindowPositionX</name>
+									<value object_id="_136">
+										<which>0</which>
+										<value>200</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
+									<name>WindowPositionY</name>
+								</first>
+								<second>
+									<name>WindowPositionY</name>
+									<value object_id="_137">
+										<which>0</which>
+										<value>200</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
+									<name>WindowSizeX</name>
+								</first>
+								<second>
+									<name>WindowSizeX</name>
+									<value object_id="_138">
+										<which>0</which>
+										<value>446</value>
+									</value>
+								</second>
+							</item>
+							<item>
+								<first>
+									<name>WindowSizeY</name>
+								</first>
+								<second>
+									<name>WindowSizeY</name>
+									<value object_id="_139">
+										<which>0</which>
+										<value>418</value>
 									</value>
 								</second>
 							</item>
@@ -1480,7 +1768,7 @@
 								</first>
 								<second>
 									<name>ZoomSpeed</name>
-									<value object_id="_116">
+									<value object_id="_140">
 										<which>1</which>
 										<value>1.00000000000000000e+00</value>
 									</value>
