@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SCIRun Architecture Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an engineering lab notebook for the SCIRun team, every number from the real tree
+   IDEA a transit map of the codebase: layers are levels, layouts are alternative route plans, red is a cycle
+   PICTURE the unit graph for the chosen layout and depth as layers, a matrix or a focus view, edges weighed by a chosen scheme
+   COLOUR white, blue foundation/base, green engine/mid, amber app/top, red for cycles and violations; night #0e1116
+   TYPE Figtree 800 + Figtree, JetBrains Mono for paths and commands
+   LAYOUT finding + figures, sticky controls, graph full width, then one band per question with its answer first */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#0e1116,#eef1f5);--mut:light-dark(#596273,#9aa3b2);--line:light-dark(#e3e6eb,#262c36);--panel:light-dark(#f4f6f9,#161b23);--c0:#0a5cff;--c1:#00a05a;--c2:#e09a00;--c3:#8f4fd6;--c4:#5b6472;--red:#e6261f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:120px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-inline:max(5vw,16px)}
+.dk{background:var(--panel)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(30px,4.2vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+h2{font-weight:800;font-size:clamp(22px,2.5vw,29px);line-height:1.12;margin:0 0 6px;text-wrap:balance}
+h3{font-size:17px;margin:18px 0 6px}
+.q{font-size:15px;color:var(--mut);margin:0 0 4px;font-weight:600}
+p{margin:0 0 12px;max-width:72ch}
+.lede{color:var(--mut);font-size:17px}
+.top{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:28px;align-items:end}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
+.fg{border-top:4px solid var(--c,var(--ink));padding-top:6px}
+.fg b{display:block;font-weight:800;font-size:clamp(26px,3vw,36px);line-height:1;white-space:nowrap}
+.fg span{font-size:14px;color:var(--mut)}
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:10px max(5vw,16px)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.seg{display:flex;border:2px solid var(--ink);border-radius:22px;overflow:hidden}
+.seg button{font:600 14px Figtree,sans-serif;background:none;color:var(--ink);border:0;padding:0 13px;min-height:40px;cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--c0);outline-offset:2px}
+.dep{display:flex;align-items:center;gap:10px;flex:1 1 240px;font-size:14px;color:var(--mut)}
+.dep input{flex:1}
+input[type=range]{appearance:none;background:none;height:40px;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--ink)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--ink)}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:26px;height:26px;border-radius:50%;background:var(--bg);border:5px solid var(--ink);margin-top:-10px}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--bg);border:5px solid var(--ink)}
+.dep b{color:var(--ink);white-space:nowrap}
+.nav{display:flex;gap:4px 16px;flex-wrap:nowrap;overflow-x:auto;font-size:14px;padding-top:8px}
+.nav a{flex:none;color:var(--mut);text-decoration:none;padding:4px 0}.nav a:hover{color:var(--ink)}
+.fig{position:relative;min-height:500px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Figtree,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:6px;max-width:320px;display:none;z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:12px}
+.st b{display:block;font-size:24px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.st span{font-size:13px;color:var(--mut)}
+.st.bad b{color:var(--red)}.st.good b{color:var(--c1)}
+.say{margin-top:12px;font-size:16px;padding:12px 16px;background:var(--panel);border-radius:8px;max-width:none}
+.dk .say{background:var(--bg)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px}
+.ans{font-size:18px;max-width:80ch;margin-bottom:16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mut);font-size:13px;border-bottom:2px solid var(--ink);padding:6px 8px;white-space:nowrap}
+td{border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.on td{background:color-mix(in srgb,var(--c0) 10%,transparent)}
+code,.mono{font:13px 'JetBrains Mono',ui-monospace,monospace;overflow-wrap:anywhere}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;font:13px/1.5 'JetBrains Mono',ui-monospace,monospace;overflow:auto;margin:0}
+.rows{display:grid;gap:6px}
+.hb{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 5em;gap:8px;align-items:center;font-size:14px}
+.hb .t{height:14px;background:var(--c0);border-radius:2px}
+.hb .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lv{display:flex;align-items:flex-end;gap:2px;height:180px;border-bottom:1px solid var(--ink)}
+.lv div{flex:1;background:var(--c,var(--c0));min-height:1px;position:relative}
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+label{display:block;font-size:14px;font-weight:600;margin:0 0 4px}
+input[type=search],select{font:16px Figtree,sans-serif;width:100%;min-height:44px;padding:0 10px;border:2px solid var(--ink);border-radius:8px;background:var(--bg);color:var(--ink)}
+.out{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.verdict{font-weight:800;font-size:20px}
+.verdict.bad{color:var(--red)}.verdict.good{color:var(--c1)}
+.ctl{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut)}
+.ctl select{width:auto;min-height:40px;font-size:15px}
+.ctl b{color:var(--ink);font-variant-numeric:tabular-nums;min-width:3.2em}
+.chk{display:flex;align-items:center;gap:6px;font-size:14px;min-height:40px;cursor:pointer}
+.chk input{width:20px;height:20px}
+.mx{max-height:620px;border:1px solid var(--line);border-radius:8px}
+.mx table{border-collapse:separate;border-spacing:1px;font-size:12px;width:auto}
+.mx td{padding:0;border:0;width:14px;height:14px;min-width:14px;cursor:pointer}
+.mx th{font-weight:400;font-size:12px;border:0;padding:0 6px 0 0;text-align:right;white-space:nowrap;position:sticky;left:0;background:var(--bg);color:var(--ink);cursor:pointer}
+.mx td.dg{background:var(--ink)}
+.mx td.up{outline:2px solid var(--red);outline-offset:-2px}
+.fc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1fr);gap:20px;min-height:300px}
+.fc h3{margin:0 0 8px;font-size:15px;color:var(--mut)}
+.fe{display:grid;grid-template-columns:minmax(0,1fr) 5em;gap:2px 8px;align-items:center;font-size:14px;width:100%;background:none;border:0;color:var(--ink);text-align:left;padding:4px 0;cursor:pointer;font-family:inherit}
+.fe:hover span:first-child{text-decoration:underline}
+.fe i{grid-column:1/-1;height:6px;border-radius:3px;background:var(--c,var(--c0));display:block}
+.fe .v{text-align:right;font-variant-numeric:tabular-nums}
+.me{border:3px solid var(--ink);border-radius:10px;padding:14px;align-self:start}
+.me b{font-size:20px;display:block;overflow-wrap:anywhere}
+.kids{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.kids button,.upbtn{font:600 13px Figtree,sans-serif;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:16px;padding:0 10px;min-height:34px;cursor:pointer}
+.insp{margin-top:12px}
+.insp:empty{display:none}
+.insp .box{border:2px solid var(--ink);border-radius:10px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px}
+.insp table td{font-size:14px}
+.tips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 28px;margin-top:10px}
+.tips b{font-size:17px}.tips p{font-size:15px;margin:4px 0 0}
+#rk td.rk{text-align:center;font-variant-numeric:tabular-nums;font-size:13px}
+.copy{font:600 14px Figtree,sans-serif;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:20px;min-height:40px;padding:0 14px;cursor:pointer}
+.note{font-size:14px;color:var(--mut)}
+.pill{display:inline-block;font-size:12px;border-radius:10px;padding:1px 8px;background:var(--line);white-space:nowrap}
+.bad{color:var(--red)}
+a{color:var(--c0)}
+details summary{cursor:pointer;font-weight:600;min-height:32px}
+@media(max-width:900px){.tips{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.fc,.insp .box{grid-template-columns:minmax(0,1fr)}.top,.two,.calc{grid-template-columns:minmax(0,1fr)!important}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.tips{grid-template-columns:minmax(0,1fr)}.fig{min-height:440px}.bar{position:static}table{font-size:13px}th,td{padding:5px 4px}.hb{grid-template-columns:minmax(0,9em) minmax(0,1fr) 4em}.out{grid-template-columns:minmax(0,1fr)}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--mut);flex:none}}
+@media(prefers-reduced-motion:no-preference){#g circle,#g path{transition:opacity .25s}}
+</style></head><body>
+
+<section class="band"><div class="wrap top">
+<div>
+<h1>Name the tiers top-down, take the layers bottom-up: both meet at one knot of 13 Core directories</h1>
+<p class="lede">A lab for trying SCIRun layouts: one flat map file per idea, measured against every <code>#include</code>, every <code>TARGET_LINK_LIBRARIES</code> and the git history. Pick a layout and a depth. Each band below answers one of the questions we keep asking.</p>
+<p class="note" id="prov">Loading measurements…</p>
+</div>
+<div class="figs" id="figs"></div>
+</div></section>
+
+<div class="bar"><div class="wrap">
+<div class="seg" role="group" aria-label="Layout" id="lay"></div>
+<div class="dep"><span>Depth</span><input id="depth" type="range" min="0" max="3" value="2" aria-label="Cut depth"><b id="depthv"></b></div>
+<div class="seg" role="group" aria-label="View" id="view"><button data-v="layers">Layers</button><button data-v="matrix">Matrix</button><button data-v="focus">Focus</button></div>
+<label class="ctl"><span>Weigh edges by</span><select id="wsel"></select></label>
+<label class="ctl"><span>Show top</span><input id="thr" type="range" min="5" max="100" step="5" value="100" aria-label="Share of edges shown"><b id="thrv"></b></label>
+<label class="chk"><input type="checkbox" id="red"> Hide implied edges</label>
+</div>
+<nav class="wrap nav"><a href="#q-read">Reading the graph</a><a href="#q-weights">Edge weights</a><a href="#q-split">Breaking it up</a><a href="#q-direction">Top-down or bottom-up</a><a href="#q-size">How many, which layers</a><a href="#q-work">Work to get there</a><a href="#q-move">Moving a file</a><a href="#q-build">Build cost</a><a href="#q-keep">Keeping it</a><a href="#q-link">Include vs link</a><a href="#q-run">Run it</a></nav>
+</div>
+
+<section class="band"><div class="wrap">
+<div class="fig" id="fig"><svg id="g" role="img" aria-label="Layered dependency graph of the chosen layout"></svg><div class="tip" id="tip"></div></div>
+<div class="mx scroll" id="mx" hidden></div>
+<div class="fc" id="fc" hidden></div>
+<div class="legend" id="legend"></div>
+<div class="stats" id="stats"></div>
+<p class="say" id="say"></p>
+<div class="insp" id="insp" aria-live="polite"></div>
+</div></section>
+
+<section class="band dk" id="q-read"><div class="wrap">
+<p class="q">How can a person make sense of a big component graph?</p>
+<h2>Don't draw everything: layer it, aggregate it, reduce it, then focus</h2>
+<div class="tips" id="tips">
+<div><b>Layer</b><p>Put every unit on its layer, or its computed level when the layout has none. Then the only edges that need attention are the red ones pointing up.</p></div>
+<div><b>Aggregate</b><p>The depth slider is the zoom. Read the three tiers first, then open one tier at a time in Focus, where each child is a button that drills down one level.</p></div>
+<div><b>Reduce</b><p>Hide implied edges: if A reaches C through B, the direct A to C edge adds nothing to the structure. <span id="redStat"></span></p></div>
+<div><b>Filter by weight</b><p>Pick what "heavy" means, then show only the top share of edges. Fifty light edges become the handful that matter.</p></div>
+<div><b>Switch to the matrix</b><p>Past about 40 units, lines tangle. The matrix lists units by layer: everything below the diagonal points down, and every mark above it is an upward edge or a cycle.</p></div>
+<div><b>Focus</b><p>One unit, its users on the left and its dependencies on the right, ranked by weight. Most questions ("what breaks if I change this?") need only this view.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="q-weights"><div class="wrap">
+<p class="q">How heavy is a given edge? Weigh it under several schemes</p>
+<h2 id="wH"></h2>
+<p class="ans" id="wAns"></p>
+<div class="scroll"><table id="rk" style="min-width:860px"><thead></thead><tbody></tbody></table></div>
+<p class="note" id="wNote"></p>
+</div></section>
+
+<section class="band dk" id="q-split"><div class="wrap">
+<p class="q">Let's break up this monolithic file or library: what is the blast radius, across layout approaches?</p>
+<h2 id="spH"></h2>
+<div class="two">
+<div>
+<label for="hsel">Header to split</label><select id="hsel"></select>
+<div id="spOut" style="margin-top:14px"></div>
+</div>
+<div>
+<h3 style="margin-top:0">How far an edit reaches, before and after, per layout</h3>
+<div class="scroll"><table id="spT"><thead></thead><tbody></tbody></table></div>
+<p class="note" id="spNote"></p>
+</div>
+</div>
+<h3>Splitting a library</h3>
+<label for="lbsel">Library</label><select id="lbsel" style="max-width:420px"></select>
+<div class="scroll" style="margin-top:10px"><table class="stack" id="lbT"><thead></thead><tbody></tbody></table></div>
+<p class="note" id="lbNote"></p>
+</div></section>
+
+<section class="band dk" id="q-direction"><div class="wrap">
+<p class="q">Which way to proceed: bottom-up componentization or top-down?</p>
+<h2>Both. Top-down gives names people can own; bottom-up gives layers that already hold.</h2>
+<p class="ans" id="dirAns"></p>
+<div class="two" style="grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)">
+<div class="scroll"><table id="cmp" style="min-width:600px"><thead><tr><th>Layout</th><th class="n">Depth</th><th class="n">Units</th><th class="n">Edges</th><th class="n">In a cycle</th><th class="n">Upward includes</th><th class="n">Code fixes</th><th class="n">Rebuild reach</th></tr></thead><tbody></tbody></table>
+<p class="note">Rebuild reach: translation units outside a unit that recompile when its headers change, summed over units. Lower is looser coupling.</p></div>
+<div><div class="fig" style="min-height:300px"><svg id="cc" role="img" aria-label="Share of code in a cycle by number of units, per layout"></svg></div>
+<p class="note">Share of code inside a cycle, by number of units (log scale). The ring is the current layout and depth.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="q-size"><div class="wrap">
+<p class="q">How many components should we have, and what should the layers be?</p>
+<h2 id="sizeH"></h2>
+<div class="two">
+<div>
+<p id="sizeP"></p>
+<div class="lv" id="lv" role="img" aria-label="Lines of code at each Lakos level"></div>
+<p class="note">Lines of code at each Lakos level of the 1,348 file components (a .h and its .cc), level 0 at left. Colours mark the bottom-up layout's four bands, each holding a similar amount of code.</p>
+</div>
+<div>
+<h3>Cycles inside directories (file level)</h3>
+<p class="note">These never block a directory-level layout, but they decide how finely a directory can be split.</p>
+<div class="scroll"><table class="stack" id="sccs"><thead><tr><th class="n">Files</th><th>Where</th><th>Examples</th></tr></thead><tbody></tbody></table></div>
+</div>
+</div>
+</div></section>
+
+<section class="band dk" id="q-work"><div class="wrap">
+<p class="q">How much work to achieve a given layout?</p>
+<h2 id="workH"></h2>
+<div class="two">
+<div><div class="out" id="workFig"></div><p class="note" style="margin-top:10px">Each upward include between components gets the cheapest of three fixes: move the target component down, move the source up, or change code when neither fits its other dependencies. Edges are judged one at a time, so this is an estimate.</p></div>
+<div class="scroll"><table class="stack" id="workT"><thead><tr><th>Fix</th><th>From</th><th>To</th></tr></thead><tbody></tbody></table></div>
+</div>
+</div></section>
+
+<section class="band" id="q-move"><div class="wrap">
+<p class="q">What, and where, is the pain in moving a file between layers?</p>
+<h2>Moving costs includer edits and rebuilds; it only breaks layering when the file's dependencies don't fit the new layer</h2>
+<div class="calc">
+<div>
+<label for="comp">Component (path without extension)</label>
+<input type="search" id="comp" list="comps" value="Core/Containers/FData" autocomplete="off">
+<datalist id="comps"></datalist>
+<label for="dest" style="margin-top:12px">Move it to layer</label>
+<select id="dest"></select>
+<p class="note" style="margin-top:10px" id="destNote"></p>
+</div>
+<div><div class="out" id="mv"></div></div>
+</div>
+<h3>The moves the three-tier layout asks for</h3>
+<div class="scroll"><table class="stack" id="mvT"><thead><tr><th>Move</th><th>To</th><th class="n">Includes to rewrite</th><th class="n">TUs rebuilt</th><th>Links to add</th><th>Verdict</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section class="band dk" id="q-build"><div class="wrap">
+<p class="q">Build time and repo-level complexity</p>
+<h2 id="buildH"></h2>
+<div class="two">
+<div><div class="scroll"><table id="bT"><thead><tr><th>Unit</th><th class="n">TUs</th><th class="n" id="bcol">Parsed lines</th><th class="n">Rebuild reach</th><th class="n">API headers</th></tr></thead><tbody></tbody></table></div>
+<p class="note">API headers: headers another unit includes, so the public surface a repo split would have to version.</p></div>
+<div><h3 style="margin-top:0">Headers that recompile the most</h3><div class="rows" id="hdrs"></div>
+<p class="note" style="margin-top:10px">Count of production translation units that include each header, directly or not. These are the files where a one-line edit rebuilds most of SCIRun.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="q-keep"><div class="wrap">
+<p class="q">What would it take to keep the layer rules?</p>
+<h2 id="keepH"></h2>
+<div class="two">
+<div><div class="out" id="keepFig"></div>
+<p class="note" style="margin-top:10px" id="keepNote"></p></div>
+<div><h3 style="margin-top:0">Commits that crossed a unit boundary</h3><div class="scroll" style="max-height:420px"><table class="stack" id="hT"><thead><tr><th>Commit</th><th>Change</th><th>Crossed</th></tr></thead><tbody></tbody></table></div></div>
+</div>
+</div></section>
+
+<section class="band dk" id="q-link"><div class="wrap">
+<p class="q">Can we tell include dependencies from link dependencies?</p>
+<h2 id="linkH"></h2>
+<p class="ans" id="linkAns"></p>
+<div class="two">
+<div><div class="rows" id="lk"></div>
+<p class="note" style="margin-top:10px">CMake target pairs, tests excluded. Header-only use means every header used has no .cc in that target, so no symbols are needed.</p></div>
+<div>
+<label for="lsel">Show pairs</label>
+<select id="lsel"></select>
+<div class="scroll" style="max-height:380px;margin-top:10px"><table class="stack" id="lT"><thead><tr><th>Target</th><th>Depends on</th><th class="n">Includes</th><th class="n" id="symcol">Symbols</th></tr></thead><tbody></tbody></table></div>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="q-run"><div class="wrap two">
+<div>
+<h2>Run it, change a layout, compare</h2>
+<p>Each layout is one flat file in <code>docs/architecture/layouts/</code>: a row per directory prefix with a dotted logical name, a layer (or <code>*</code>) and a namespace. Copy one, edit it, and run <code>compare</code>. Python 3 standard library only, no build needed, the same on Windows, macOS and Linux.</p>
+<p class="note">Static numbers come from the source. <span id="measNote"></span></p>
+</div>
+<div><pre id="cmds">python3 scripts/archmap check   --map docs/architecture/layouts/three-tier.archmap
+python3 scripts/archmap compare                 # every layout, every depth
+python3 scripts/archmap work    --depth 2       # what it takes to get there
+python3 scripts/archmap move    Core/Containers/FData Core/Datatypes/Legacy/Field
+python3 scripts/archmap links   -v --build bin/SCIRun
+python3 scripts/archmap build   --build bin/SCIRun
+python3 scripts/archmap history -v
+python3 scripts/archmap derive  --bands 4 &gt; docs/architecture/layouts/bottom-up.archmap
+python3 scripts/archmap export  lab.json --build bin/SCIRun</pre>
+<p style="margin-top:8px"><button class="copy" id="cp">Copy commands</button></p></div>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>n==null?'–':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?Math.round(n/1e3)+'k':n>=1e3?(n/1e3).toFixed(1)+'k':String(n);
+const num=n=>n==null?'–':Number(n).toLocaleString('en-US');
+const COL=['var(--c0)','var(--c1)','var(--c2)','var(--c3)','var(--c4)','var(--mut)'];
+const TOPS={foundation:0,engine:1,app:2,base:0,mid:1,upper:2,top:3,orphan:4,tests:5};
+let D,li=2,depth=2,view='layers',scheme='parsed_lines',thr=100,reduce=false,sel=null,selE=null,focusU=null;
+try{const v=JSON.parse(localStorage.getItem('archlab3')||'{}');Object.assign(globalThis.__lab={},v);if(v.li!=null)li=v.li;if(v.depth!=null)depth=v.depth;if(v.view)view=v.view;if(v.scheme)scheme=v.scheme;if(v.thr)thr=v.thr;reduce=!!v.reduce}catch(e){}
+const colOf=u=>{const t=u.split('.')[0];if(t in TOPS)return COL[TOPS[t]];let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))%5;return COL[h]};
+const lay=()=>D.layouts[li],cutd=()=>lay().cuts[Math.min(depth,lay().depth)];
+const SK=()=>Object.keys(D.schemes),si=k=>SK().indexOf(k??scheme);
+const MEASURED=new Set(['seconds_coupled','symbols']);
+const SNAME={include_lines:'#include lines',src_files:'files to edit to cut it',headers_used:'headers used',iface_lines:'header-to-header includes',tus_coupled:'TUs coupled',seconds_coupled:'compile seconds coupled',parsed_lines:'header lines parsed',symbols:'symbols (nm)',declared_link:'declared link',cochange:'commits touching both',crossing:'commits adding an include'};
+
+function sccOf(nodes,es){ // Tarjan over unit names; returns comp index per node and comp list
+  const idx=new Map(nodes.map((n,i)=>[n,i])),adj=nodes.map(()=>[]);es.forEach(e=>{if(idx.has(e.a)&&idx.has(e.b))adj[idx.get(e.a)].push(idx.get(e.b))});
+  let c=0;const ix=[],lo=[],on=[],st=[],comp=[],out=[];
+  const go=v=>{ix[v]=lo[v]=c++;st.push(v);on[v]=1;for(const w of adj[v]){if(ix[w]==null){go(w);lo[v]=Math.min(lo[v],lo[w])}else if(on[w])lo[v]=Math.min(lo[v],ix[w])}
+    if(lo[v]===ix[v]){const k=out.length,m=[];let w;do{w=st.pop();on[w]=0;comp[w]=k;m.push(w)}while(w!==v);out.push(m)}};
+  nodes.forEach((_,v)=>{if(ix[v]==null)go(v)});
+  return {idx,adj,comp,out};
+}
+function unitLevels(nodes,es){
+  const {adj,comp,out}=sccOf(nodes,es),lv=[];
+  out.forEach((m,k)=>{let L=0;for(const v of m)for(const w of adj[v])if(comp[w]!==k)L=Math.max(L,lv[comp[w]]+1);lv[k]=L});
+  return nodes.map((_,v)=>lv[comp[v]]);
+}
+function reduceEdges(nodes,es){ // drop a->b when b is reachable from a through another successor
+  const {idx,comp,out}=sccOf(nodes,es),cs=new Map();
+  es.forEach(e=>{const x=comp[idx.get(e.a)],y=comp[idx.get(e.b)];if(x!==y){if(!cs.has(x))cs.set(x,new Set());cs.get(x).add(y)}});
+  const memo=new Map(),reach=x=>{if(memo.has(x))return memo.get(x);const r=new Set();memo.set(x,r);for(const y of cs.get(x)||[]){r.add(y);for(const z of reach(y))r.add(z)}return r};
+  return es.filter(e=>{const x=comp[idx.get(e.a)],y=comp[idx.get(e.b)];if(x===y)return true;
+    for(const z of cs.get(x)||[])if(z!==y&&reach(z).has(y))return false;return true});
+}
+let NODES=[],EDGES=[],EDGE_STATS={};
+function prep(){
+  const c=cutd(),k=si();
+  NODES=c.nodes.map(n=>({u:n[0],lines:n[1],layer:n[2]}));
+  const all=c.weights.map(([a,b,v,top])=>({a,b,v,top,w:v[k]}));
+  if(NODES.some(n=>n.layer==null)){const L=unitLevels(NODES.map(n=>n.u),all);NODES.forEach((n,i)=>n.layer=L[i])}
+  let es=all.filter(e=>e.w>0);const pos=es.length;
+  let red=es;if(reduce)red=reduceEdges(NODES.map(n=>n.u),es);
+  red.sort((x,y)=>y.w-x.w);
+  EDGES=red.slice(0,Math.max(1,Math.ceil(red.length*thr/100)));
+  EDGE_STATS={all:all.length,pos,reduced:red.length,shown:EDGES.length,implied:pos-reduceEdges(NODES.map(n=>n.u),es).length};
+}
+const lyr=u=>NODES.find(n=>n.u===u)?.layer;
+const wfmt=(v,k)=>k==='declared_link'?(v?'yes':'no'):k==='seconds_coupled'?(v?num(Math.round(v))+' s':'0'):fmt(v);
+
+const svg=$('g'),tip=$('tip'),fig=$('fig');
+function draw(){
+  if(view!=='layers')return;
+  const c=cutd(),W=svg.clientWidth,H=svg.clientHeight;
+  const cyc=new Set(c.cycles.flat()),ix=new Map(NODES.map((n,i)=>[n.u,i]));
+  const used=[...new Set(NODES.map(n=>n.layer))].sort((a,b)=>a-b);
+  const padL=W<560?8:70,padR=12,padT=28,padB=22;
+  const yOf=l=>used.length<2?H/2:padT+(H-padT-padB)*(1-used.indexOf(l)/(used.length-1));
+  const rows={};NODES.forEach((n,i)=>(rows[n.layer]=rows[n.layer]||[]).push(i));
+  const maxL=Math.max(...NODES.map(n=>n.lines)),maxRow=Math.max(...Object.values(rows).map(r=>r.length));
+  const rMax=Math.min(used.length<2?H/3:(H-padT-padB)/Math.max(used.length-1,1)/1.5,(W-padL-padR)/maxRow/2.1,80);
+  for(const l in rows){const r=rows[l].sort((a,b)=>NODES[a].u.localeCompare(NODES[b].u));
+    r.forEach((i,k)=>Object.assign(NODES[i],{x:padL+(W-padL-padR)*(k+.5)/r.length,y:yOf(+l),r:Math.max(2.5,rMax*Math.sqrt(NODES[i].lines/maxL))}))}
+  let o='';
+  if(W>=560&&used.length>1&&used.length<=24)o+=used.map(l=>`<line x1="${padL-4}" x2="${W-padR}" y1="${yOf(l)}" y2="${yOf(l)}" stroke="var(--line)"/><text x="2" y="${yOf(l)+4}" style="fill:var(--mut)">L${l}</text>`).join('');
+  const wmax=Math.max(...EDGES.map(e=>e.w),1),linked=new Set();
+  const ps=EDGES.map((e,i)=>{const A=NODES[ix.get(e.a)],B=NODES[ix.get(e.b)],up=B.layer>A.layer,on=(sel==null||sel===e.a||sel===e.b)&&(!selE||selE.a===e.a&&selE.b===e.b);
+    if(sel!=null&&on){linked.add(e.a);linked.add(e.b)}
+    const mx=(A.x+B.x)/2+(A.y!==B.y?(B.x-A.x)*.12:0),my=(A.y+B.y)/2-(A.y===B.y?Math.min(60,Math.abs(A.x-B.x)/4):0);
+    return {i,up,on,d:`M${A.x.toFixed(1)},${A.y.toFixed(1)}Q${mx.toFixed(1)},${my.toFixed(1)} ${B.x.toFixed(1)},${B.y.toFixed(1)}`,col:colOf(e.a),sw:.6+5*Math.sqrt(e.w/wmax)}});
+  const quiet=EDGES.length>150?.12:.3;
+  o+=ps.filter(p=>!p.up).map(p=>`<path d="${p.d}" fill="none" stroke="${p.col}" stroke-width="${p.sw.toFixed(2)}" opacity="${p.on?(sel!=null||selE?.85:quiet):.03}"/>`).join('');
+  o+=ps.filter(p=>p.up).map(p=>`<path d="${p.d}" fill="none" stroke="var(--red)" stroke-width="${Math.max(1.6,p.sw).toFixed(2)}" opacity="${p.on?.9:.08}"/>`).join('');
+  o+=ps.map(p=>`<path d="${p.d}" fill="none" stroke="transparent" stroke-width="10" data-e="${p.i}" style="cursor:pointer"/>`).join('');
+  o+=NODES.map(n=>{const dim=sel!=null&&n.u!==sel&&!linked.has(n.u);
+    return `<circle data-u="${esc(n.u)}" cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${n.r.toFixed(1)}" fill="${n.u==='(mono)'?'var(--ink)':colOf(n.u)}" fill-opacity="${n.u==='(mono)'?.12:.85}" stroke="${cyc.has(n.u)?'var(--red)':'var(--bg)'}" stroke-width="${cyc.has(n.u)?3:1.5}" opacity="${dim?.15:1}" style="cursor:pointer"/>`}).join('');
+  if(NODES.length<=20)o+=NODES.map(n=>`<text x="${n.x}" y="${n.y-n.r-6}" text-anchor="middle">${esc(W<560?n.u.split('.').pop():n.u==='(mono)'?'SCIRun, one unit':n.u)}</text>`).join('');
+  else if(sel!=null&&ix.has(sel)){const n=NODES[ix.get(sel)];o+=`<text x="${Math.min(Math.max(n.x,90),W-90)}" y="${n.y-n.r-6}" text-anchor="middle">${esc(sel)}</text>`}
+  svg.innerHTML=o;
+}
+svg.addEventListener('click',e=>{const u=e.target.dataset?.u,ei=e.target.dataset?.e;
+  if(ei!=null){const x=EDGES[+ei];selE={a:x.a,b:x.b};sel=null;draw();inspect();return}
+  sel=u==null||u===sel?null:u;selE=null;if(u)focusU=u;draw();inspect()});
+svg.addEventListener('mousemove',e=>{const u=e.target.dataset?.u,ei=e.target.dataset?.e,r=fig.getBoundingClientRect();
+  if(u==null&&ei==null){tip.style.display='none';return}
+  if(ei!=null){const x=EDGES[+ei];tip.textContent=`${x.a} → ${x.b} · ${SNAME[scheme]}: ${wfmt(x.w,scheme)}`}
+  else{const n=NODES.find(x=>x.u===u),b=cutd().build[u];tip.textContent=`${u} · ${fmt(n.lines)} lines · L${n.layer} · uses ${EDGES.filter(x=>x.a===u).length}, used by ${EDGES.filter(x=>x.b===u).length}`+(b?` · ${b.tus} TUs`:'')}
+  tip.style.display='block';tip.style.left=Math.min(e.clientX-r.left+12,r.width-330)+'px';tip.style.top=(e.clientY-r.top+14)+'px'});
+svg.addEventListener('mouseleave',()=>tip.style.display='none');
+
+function matrix(){
+  const box=$('mx');if(view!=='matrix'){box.hidden=true;return}box.hidden=false;
+  const ns=[...NODES].sort((a,b)=>a.layer-b.layer||a.u.localeCompare(b.u)),ix=new Map(ns.map((n,i)=>[n.u,i]));
+  const M=new Map(EDGES.map(e=>[e.a+'\u0000'+e.b,e])),wmax=Math.max(...EDGES.map(e=>e.w),1),sticky=ns.length<=80;
+  const short=u=>u.length>34?'…'+u.slice(-33):u;
+  box.innerHTML=`<table><tbody>${ns.map((r,i)=>`<tr><th data-u="${esc(r.u)}" style="${sticky?'':'position:static'}" title="${esc(r.u)} (L${r.layer})">${esc(short(r.u))}</th>${ns.map((c,j)=>{
+    if(i===j)return '<td class="dg"></td>';const e=M.get(r.u+'\u0000'+c.u);if(!e)return '<td></td>';
+    const t=Math.sqrt(e.w/wmax),above=j>i;
+    return `<td data-a="${esc(r.u)}" data-b="${esc(c.u)}" class="${above?'up':''}" style="background:color-mix(in srgb,${above?'var(--red)':'var(--c0)'} ${Math.round(15+85*t)}%,transparent)" title="${esc(r.u)} → ${esc(c.u)}: ${esc(wfmt(e.w,scheme))}"></td>`}).join('')}</tr>`).join('')}</tbody></table>`;
+}
+$('mx').addEventListener('click',e=>{const t=e.target;if(t.dataset.a){selE={a:t.dataset.a,b:t.dataset.b};inspect()}else if(t.dataset.u){focusU=t.dataset.u;view='focus';render()}});
+
+function focus(){
+  const box=$('fc');if(view!=='focus'){box.hidden=true;return}box.hidden=false;
+  if(!focusU||!NODES.some(n=>n.u===focusU))focusU=[...NODES].sort((a,b)=>b.lines-a.lines)[0].u;
+  const n=NODES.find(x=>x.u===focusU),b=cutd().build[focusU];
+  const ins=EDGES.filter(e=>e.b===focusU).sort((x,y)=>y.w-x.w),outs=EDGES.filter(e=>e.a===focusU).sort((x,y)=>y.w-x.w);
+  const mx=Math.max(1,...ins.map(e=>e.w),...outs.map(e=>e.w));
+  const item=(e,other)=>`<button class="fe" data-a="${esc(e.a)}" data-b="${esc(e.b)}" data-go="${esc(other)}" style="--c:${lyr(e.b)>lyr(e.a)?'var(--red)':colOf(other)}"><span>${esc(other)}</span><span class="v">${esc(wfmt(e.w,scheme))}</span><i style="width:${(100*e.w/mx).toFixed(1)}%"></i></button>`;
+  const L=lay(),kids=depth<L.depth?L.cuts[depth+1].nodes.filter(k=>k[0].startsWith(focusU+'.')):[];
+  box.innerHTML=`<div><h3>Used by (${ins.length})</h3>${ins.map(e=>item(e,e.a)).join('')||'<p class="note">Nothing depends on it.</p>'}</div>
+  <div class="me"><b>${esc(focusU)}</b><span class="note">L${n.layer} · ${fmt(n.lines)} lines${b?` · ${b.tus} TUs · ${b.api_headers} API headers`:''}</span>
+  ${depth>1?`<p style="margin:10px 0 0"><button class="upbtn" data-up="1">Up to ${esc(focusU.split('.').slice(0,-1).join('.'))}</button></p>`:''}
+  ${kids.length?`<div class="kids">${kids.map(k=>`<button data-kid="${esc(k[0])}">${esc(k[0].split('.').pop())} <span class="note">${fmt(k[1])}</span></button>`).join('')}</div><p class="note" style="margin:6px 0 0">Open a child to drill down one level.</p>`:''}</div>
+  <div><h3>Uses (${outs.length})</h3>${outs.map(e=>item(e,e.b)).join('')||'<p class="note">It depends on nothing else here.</p>'}</div>`;
+}
+$('fc').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.kid){depth++;focusU=t.dataset.kid;render();return}
+  if(t.dataset.up){depth--;focusU=focusU.split('.').slice(0,-1).join('.');render();return}
+  if(t.dataset.go){selE={a:t.dataset.a,b:t.dataset.b};focusU=t.dataset.go;focus();inspect()}});
+
+function inspect(){
+  const box=$('insp');if(!selE){box.innerHTML='';return}
+  const c=cutd(),e=c.weights.find(w=>w[0]===selE.a&&w[1]===selE.b);if(!e){box.innerHTML='';return}
+  const keys=SK(),meas=D.measurement;
+  const rank=k=>{const i=si(k),v=e[2][i];return 1+c.weights.filter(w=>w[2][i]>v).length};
+  box.innerHTML=`<div class="box"><div><h3 style="margin-top:0">${esc(selE.a)} → ${esc(selE.b)}</h3>
+  <table><tbody>${keys.map((k,i)=>`<tr><td>${esc(D.schemes[k])}</td><td class="n"><b>${esc(MEASURED.has(k)&&!meas?'not measured':wfmt(e[2][i],k))}</b></td><td class="n note">${MEASURED.has(k)&&!meas||k==='declared_link'?'':'#'+rank(k)+' of '+c.weights.length}</td></tr>`).join('')}</tbody></table></div>
+  <div><h3 style="margin-top:0">Where it comes from</h3>${e[3].map(([s,t])=>`<p style="margin:0 0 6px"><code>${esc(s)}</code><br>→ <code>${esc(t)}</code></p>`).join('')||'<p class="note">Symbols only, no includes.</p>'}
+  <p class="note">Lower-layer target: ${lyr(selE.b)>lyr(selE.a)?'<b class="bad">no, this edge points up</b>':'yes'}. <button class="upbtn" id="xE">Close</button></p></div></div>`;
+  $('xE').onclick=()=>{selE=null;inspect();draw()};
+}
+
+function weightsSec(){
+  const c=cutd(),keys=SK(),k=si();
+  if(!c.weights.length){$('wH').textContent='At depth 0 there are no edges to weigh';$('rk').tHead.innerHTML='';$('rk').tBodies[0].innerHTML='';return}
+  const ranks={};keys.forEach((q,i)=>{const s=[...c.weights].sort((x,y)=>y[2][i]-x[2][i]);s.forEach((w,r)=>{ranks[w[0]+'\u0000'+w[1]+'\u0000'+q]=r+1})});
+  const top=[...c.weights].sort((x,y)=>y[2][k]-x[2][k]).slice(0,12);
+  const show=keys.filter(q=>D.measurement||!MEASURED.has(q));
+  $('rk').tHead.innerHTML=`<tr><th>Edge, heaviest by ${esc(SNAME[scheme])}</th>${show.map(q=>`<th class="n" title="${esc(D.schemes[q])}">${esc(SNAME[q])}</th>`).join('')}</tr>`;
+  $('rk').tBodies[0].innerHTML=top.map(w=>`<tr><td><button class="fe" style="padding:0" data-a="${esc(w[0])}" data-b="${esc(w[1])}"><span><code>${esc(w[0])}</code> → <code>${esc(w[1])}</code></span></button></td>${show.map(q=>{const r=ranks[w[0]+'\u0000'+w[1]+'\u0000'+q],t=1-Math.min(r,20)/20;
+    return `<td class="rk" style="background:color-mix(in srgb,var(--c0) ${Math.round(70*t)}%,transparent)">${r}</td>`}).join('')}</tr>`).join('');
+  // rank agreement between the chosen scheme and plain include counts (Spearman)
+  const sp=(a,b)=>{const n=c.weights.length;let d=0;for(const w of c.weights){const x=ranks[w[0]+'\u0000'+w[1]+'\u0000'+a]-ranks[w[0]+'\u0000'+w[1]+'\u0000'+b];d+=x*x}return 1-6*d/(n*(n*n-1))};
+  const byInc=[...c.weights].sort((x,y)=>y[2][0]-x[2][0])[0],byP=[...c.weights].sort((x,y)=>y[2][si('parsed_lines')]-x[2][si('parsed_lines')])[0];
+  $('wH').textContent=`The heaviest edge depends on the measure: ${byInc[0]} → ${byInc[1]} by include lines, ${byP[0]} → ${byP[1]} by compile load`;
+  $('wAns').textContent=`Each edge between ${lay().title} units at depth ${depth} carries ${show.length} weights. Rank agreement with plain include counts: ${show.filter(q=>q!=='include_lines'&&q!=='declared_link').map(q=>`${SNAME[q]} ${sp('include_lines',q).toFixed(2)}`).join(', ')}. A value of 1 means the same order. Pick the weight that matches the question: files to edit for the cost of cutting an edge, TUs or seconds for build coupling, commits for how often people work across it.`;
+  $('wNote').textContent=`Cells show each edge's rank under each scheme (1 = heaviest of ${c.weights.length}). Darker is heavier. Click an edge for the full breakdown.`+(D.measurement?'':' Seconds and symbols appear once a build measurement is captured.');
+}
+$('rk').addEventListener('click',e=>{const t=e.target.closest('button');if(t){selE={a:t.dataset.a,b:t.dataset.b};document.getElementById('insp').scrollIntoView({block:'center'});inspect();draw()}});
+
+function splitSec(){
+  const H=D.experiments.headers;if(!H.length)return;
+  if(!$('hsel').options.length){$('hsel').innerHTML=H.map((h,i)=>`<option value="${i}">${esc(h.header)}</option>`).join('');
+    $('lbsel').innerHTML=D.experiments.libraries.map((l,i)=>`<option value="${i}">${esc(Object.values(l)[0].target)}</option>`).join('')}
+  const h=H[+$('hsel').value||0],secs=h.before.seconds!=null,mx=h.before.tus;
+  $('spH').textContent=`Splitting ${h.header.split('/').pop()} three ways cuts an average edit from ${num(h.before.tus)} rebuilt TUs to ${num(h.after.tus)}`;
+  $('spOut').innerHTML=`<div class="rows">${[['Today, one header',h.before.tus,h.before.seconds,'var(--red)',`${h.names} names, ${h.includers} direct includers`],
+    ...h.pieces.map((p,i)=>[`Piece ${i+1}`,p.tus,p.seconds,COL[i],`${p.names} names, ${p.direct_users} users: ${p.sample.slice(0,4).join(', ')}`])]
+    .map(([n,t,s,c,d])=>`<div><div class="hb" style="grid-template-columns:minmax(0,8em) minmax(0,1fr) 7em"><b>${esc(n)}</b><div><div class="t" style="background:${c};width:${(100*t/mx).toFixed(1)}%"></div></div><span class="v">${num(t)} TUs${secs&&s!=null?`, ${num(Math.round(s))} s`:''}</span></div><p class="note" style="margin:2px 0 8px">${esc(d)}</p></div>`).join('')}</div>`+
+    (h.caveat?`<p class="note bad">${esc(h.caveat)}</p>`:'');
+  const Ls=Object.keys(h.layouts);
+  $('spT').tHead.innerHTML=`<tr><th>Layout</th><th class="n">Depth</th><th class="n">Units today</th><th>Units per piece</th><th class="n">Layers today</th></tr>`;
+  $('spT').tBodies[0].innerHTML=Ls.flatMap(L=>h.layouts[L].before.map((d,i)=>`<tr class="${L===lay().title&&d.depth===depth?'on':''}"><td>${esc(L)}</td><td class="n">${d.depth}</td><td class="n">${d.units} of ${d.of}</td><td>${h.layouts[L].pieces.map(p=>p[i].units).join(' / ')}</td><td class="n">${d.layers||'–'}</td></tr>`)).join('');
+  $('spNote').textContent=`Usage is lexical: an includer uses a name if the word appears in it. Pieces are merged to minimise expected rebuilds, assuming any name is equally likely to change. Units are counted at each layout's own cut, so the same edit touches 3 units in one plan and 30 in another: the blast radius you see depends on the boundaries you draw.`;
+  const lib=D.experiments.libraries[+$('lbsel').value||0],l0=lib[lay().title]||Object.values(lib)[0];
+  $('lbT').tHead.innerHTML=`<tr><th>Piece</th><th class="n">Files</th><th class="n">Lines</th><th class="n">Outside includers</th><th class="n">TUs rebuilt</th><th class="n">Units reached</th></tr>`;
+  $('lbT').tBodies[0].innerHTML=`<tr><td data-l="Piece"><b>Whole library today</b></td><td class="n" data-l="Files">${l0.files}</td><td class="n" data-l="Lines">–</td><td class="n" data-l="Outside">–</td><td class="n" data-l="TUs">${l0.whole.tus}</td><td class="n" data-l="Units">${l0.whole.by_depth[0].units}</td></tr>`+
+    l0.pieces.map(p=>`<tr><td data-l="Piece"><code>${esc(p.name)}</code></td><td class="n" data-l="Files">${p.files}</td><td class="n" data-l="Lines">${fmt(p.lines)}</td><td class="n" data-l="Outside">${p.outside_includers}</td><td class="n" data-l="TUs">${p.spread.tus}</td><td class="n" data-l="Units">${p.spread.by_depth[0].units}</td></tr>`).join('');
+  $('lbNote').textContent=`${l0.target} split by ${l0.how} in the ${lay().title} layout. ${l0.cycles.length?`The pieces would include each other in a cycle (${l0.cycles.map(c=>c.join(' ↔ ')).join('; ')}), so this split needs code changes first.`:'The pieces form no cycle, so the split is mechanical: new targets, moved sources, updated links.'} A piece's TUs are those reading any of its headers.`;
+}
+$('hsel').addEventListener('change',splitSec);$('lbsel').addEventListener('change',splitSec);
+
+function stats(){
+  const c=cutd(),s=c.summary;
+  const it=s?[[s.units,'units'],[s.edges,'dependencies between them'],[s.cycles,s.cycles===1?'cycle':'cycles',s.cycles?'bad':'good'],
+    [s.cycle_pct+'%','of code inside a cycle',s.cycle_pct?'bad':'good'],[s.upward_lines,'upward includes',lay().title==='as-is'?'':s.upward_lines?'bad':'good'],[fmt(s.exposure),'rebuild reach']]:
+    [[1,'unit'],[0,'dependencies'],[0,'cycles'],['0%','code in a cycle'],['–','upward includes'],['–','rebuild reach']];
+  $('stats').innerHTML=it.map(([b,t,k])=>`<div class="st ${k||''}"><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
+  const L=lay(),T=L.title;
+  const say={'three-tier':['Everything is one unit: nothing is a cycle because nothing is separate.','Three tiers, foundation, engine and app, with every dependency pointing down, before any code changes.','15 components. One cycle remains in foundation, from 4 include lines. The 3 fixes listed under Work clear it.','47 packages. Foundation\'s base packages are one knot: the 13-directory knot the bottom-up view finds.'],
+    'bottom-up':['Everything is one unit.','Four bands of similar code size, plus orphan and test-only directories. Layered by construction, so nothing can cycle.','Grouping each band by top folder brings 2 cycles back: Core and Dataflow interleave across levels. Domain names cost layering.','146 directories, cycle-free because the 6 directory knots are already merged into one name each.'],
+    'as-is':['Everything is one unit.','Seven top folders, and five of them include each other in one loop: 83% of the code.','49 folders, 39 of them in one knot. Cutting deeper on disk does not find the boundaries.','103 folders in 5 separate knots. Smaller pieces, same problem.']}[T]||[];
+  const E=EDGE_STATS;
+  $('say').textContent=(say[Math.min(depth,L.depth)]||'')+(E.all?` Showing ${E.shown} of ${E.all} edges, weighed by ${SNAME[scheme]}`+(E.pos<E.all?` (${E.all-E.pos} weigh nothing under it)`:'')+(reduce?`, ${E.pos-E.reduced} implied edges hidden`:'')+'.':'');
+  $('redStat').textContent=E.all?`Here ${E.implied} of ${E.pos} edges are implied.`:'';
+  $('thrv').textContent=thr+'%';
+  $('depthv').textContent=depth?`${depth}: ${c.nodes.length} units`:'0: monorepo';
+}
+
+function header(){
+  const t=D.tree,three=D.layouts.find(l=>l.title==='three-tier'),bu=D.layouts.find(l=>l.title==='bottom-up');
+  $('figs').innerHTML=[[t.components.toLocaleString(),`file components on ${t.comp_levels} Lakos levels`,'var(--c0)'],
+    ['13','Core directories in one knot, the work either way','var(--red)'],
+    [`${three.history.failing} of ${three.history.commits}`,'commits since 2022 would have failed the three-tier check','var(--c1)'],
+    D.measurement?[`${D.ext_share}%`,'of headers a TU reads are Boost, std or system, not SCIRun','var(--c2)']:[String(D.links.summary['undeclared, linked transitively']||0),'target pairs include code they never declare a link to','var(--c2)']]
+    .map(([b,s,c])=>`<div class="fg" style="--c:${c}"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  $('prov').textContent=`Measured ${D.generated}: ${num(t.files)} files, ${num(t.lines)} lines, ${num(t.includes)} internal includes, ${t.targets} CMake targets.`+(D.measurement?` Build measured ${D.measurement.captured} on ${D.measurement.host}, g++ ${(D.measurement.compiler.match(/(\d+\.\d+\.\d+)\s*$/)||['',''])[1]}: ${num(D.measured_tus)} TUs, ${num(Math.round(D.tree.seconds||0))} CPU seconds. ${D.measurement.note}.`:' Static analysis; no build measurement captured yet.');
+  $('measNote').textContent=D.measurement?`Measured numbers come from docs/architecture/measurements/: exact header deps from ninja -t deps, seconds from .ninja_log, symbols from nm on each object. Capture another configuration (Windows, Qt GUI, clang) with archmap measure and the newest one is used.`:`Capture a build with archmap measure to add seconds and symbols.`;
+  $('lay').innerHTML=D.layouts.map((l,i)=>`<button data-i="${i}" title="${esc(l.description)}">${esc(l.title)}</button>`).join('');
+  $('lay').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{li=+b.dataset.i;sel=null;render()}));
+  $('legend').innerHTML=`<span><i style="background:var(--c0)"></i>foundation / base band</span><span><i style="background:var(--c1)"></i>engine / mid</span><span><i style="background:var(--c2)"></i>app / upper</span><span><i style="background:var(--c3)"></i>top band</span><span><i style="background:none;border:3px solid var(--red)"></i>in a cycle</span><span><i style="background:var(--red);border-radius:1px;height:3px"></i>points up a layer</span><span>Area = lines. Tap to trace.</span>`;
+}
+
+function direction(){
+  const rows=[];D.layouts.forEach((l,i)=>l.cuts.slice(1).forEach(c=>rows.push([l,i,c])));
+  $('cmp').tBodies[0].innerHTML=rows.map(([l,i,c])=>{const s=c.summary;return `<tr class="${i===li&&c.depth===depth?'on':''}"><td>${esc(l.title)}</td><td class="n">${c.depth}</td><td class="n">${s.units}</td><td class="n">${s.edges}</td><td class="n ${s.cycle_pct?'bad':''}">${s.cycle_pct}%</td><td class="n">${l.title==='as-is'?'–':s.upward_lines}</td><td class="n">${s.fixes['code change']||0}</td><td class="n">${num(s.exposure)}</td></tr>`}).join('');
+  const three=D.layouts.find(l=>l.title==='three-tier'),bu=D.layouts.find(l=>l.title==='bottom-up');
+  $('dirAns').textContent=`Bottom-up layering comes free: levelize the include graph and every band is cycle-free, because the code made it so. But the bands are named "base" and "upper", and grouping them by domain (Core, Dataflow) brings cycles straight back. Top-down tiers carry meaning and cost ${three.work.upward_include_lines} include lines today. Neither shortcut avoids the same piece of work: the 13 Core directories that include each other (Datatypes, Algorithms/Base, Containers, Persistent, Math, GeometryPrimitives and 7 more). Fix that knot from the bottom, and keep the top-down names on top.`;
+  const C=$('cc'),W=C.clientWidth,H=C.clientHeight,L=42,R=16,T=12,B=30;
+  const xs=n=>L+(W-L-R)*Math.log(n)/Math.log(170),ys=v=>T+(H-T-B)*(1-v/100);
+  let o=[0,25,50,75,100].map(v=>`<line x1="${L}" x2="${W-R}" y1="${ys(v)}" y2="${ys(v)}" stroke="var(--line)"/><text x="${L-6}" y="${ys(v)+4}" text-anchor="end">${v}%</text>`).join('');
+  o+=[1,3,10,30,100,150].filter((v,i)=>W>=480||i%2===0).map(v=>`<text x="${xs(v)}" y="${H-10}" text-anchor="middle">${v}</text>`).join('');
+  D.layouts.forEach((l,i)=>{const col=['var(--mut)','var(--c1)','var(--c0)'][i%3],pts=l.cuts.map(c=>[xs(c.nodes.length),ys(c.summary?c.summary.cycle_pct:0)]);
+    o+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="${i===li?3.5:2}"/>`+pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${col}"/>`).join('');
+    const p=pts[pts.length-1];o+=`<text x="${Math.min(p[0],W-60)}" y="${p[1]-10}" text-anchor="middle" style="fill:${col}">${esc(l.title)}</text>`});
+  const c=cutd();o+=`<circle cx="${xs(c.nodes.length)}" cy="${ys(c.summary?c.summary.cycle_pct:0)}" r="10" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`;
+  C.innerHTML=o;
+}
+
+function size(){
+  const t=D.tree,bu=D.layouts.find(l=>l.title==='bottom-up');
+  $('sizeH').textContent=`About 15 components in 3 tiers; for layers, 4 bands of the ${t.comp_levels} levels the code already has`;
+  $('sizeP').textContent=`Size is not the limit: at 47 units the base knot makes depth 3 unworkable for three-tier, and as-is directories hit 5 knots. Depth 2 of the three-tier map (15 components, about 31k lines on average) is the finest cut that becomes cycle-free with a handful of include fixes. Layers should follow the levels the code already has. The bottom-up bands put cuts at levels where the code thins out, so they make the natural candidates for layer boundaries inside each tier.`;
+  const lvl=t.level_lines,max=Math.max(...lvl),tot=lvl.reduce((a,b)=>a+b,0);let acc=0;
+  $('lv').innerHTML=lvl.map((v,i)=>{const band=Math.min(3,Math.floor(4*acc/tot));acc+=v;return `<div title="level ${i}: ${num(v)} lines" style="height:${(100*v/max).toFixed(1)}%;--c:${COL[band]}"></div>`}).join('');
+  $('sccs').tBodies[0].innerHTML=t.comp_sccs.slice(0,10).map(([n,c])=>{const dir=c[0].split('/').slice(0,-1).join('/');
+    return `<tr><td class="n" data-l="Files">${n}</td><td data-l="Where"><code>${esc(dir)}</code></td><td data-l="Examples">${esc(c.slice(0,3).map(x=>x.split('/').pop()).join(', '))}${n>3?'…':''}</td></tr>`}).join('');
+}
+
+function work(){
+  const L=lay(),w=L.work;
+  if(L.title==='as-is'){$('workH').textContent='As-is has no layers, so the only work is breaking cycles';}
+  else $('workH').textContent=w.upward_comp_edges?`${L.title}: ${w.upward_include_lines} include lines, ${w.fixes['code change']||0} needing code changes and ${w.files_to_move} component move`:`${L.title}: nothing to do. It describes the code as it is`;
+  const cards=[[w.upward_include_lines,'upward include lines'],[w.fixes['code change']||0,'edges needing code changes'],[w.files_to_move,'components to move'],[w.include_lines_to_rewrite,'#include lines to rewrite for those moves'],[w.cross_unit_sccs.length,'file-level cycles spanning units'],[L.rows.length,'map rows to maintain']];
+  $('workFig').innerHTML=cards.map(([b,t])=>`<div class="st"><b>${num(b)}</b><span>${esc(t)}</span></div>`).join('');
+  $('workT').tBodies[0].innerHTML=(w.items.length?w.items.map(it=>`<tr><td data-l="Fix"><span class="pill">${esc(it.how)}</span></td><td data-l="From"><code>${esc(it.src)}</code> L${it.src_layer}</td><td data-l="To"><code>${esc(it.dst)}</code> L${it.dst_layer}</td></tr>`).join(''):`<tr><td colspan="3">No upward includes in this layout.</td></tr>`);
+}
+
+function moves(){
+  const C=D.components,i3=C.layouts.indexOf(lay().title),k=i3<0?C.layouts.indexOf('three-tier'):i3;
+  const v=$('comp').value.trim(),row=C.rows.find(r=>r[0]===v);
+  const layersAll=[...new Set(C.rows.map(r=>r[5+k][0]).filter(x=>x!=null))].sort((a,b)=>a-b);
+  const prev=$('dest').value;$('dest').innerHTML=layersAll.map(l=>`<option value="${l}">L${l}</option>`).join('');
+  if(!row){$('mv').innerHTML=`<p class="note">No component called ${esc(v)}. Pick one from the list.</p>`;return}
+  const [name,lines,incl,tus,target]=row,[cur,need,must]=row[5+k];
+  if(prev!==''&&layersAll.includes(+prev))$('dest').value=prev;else $('dest').value=String(need!=null&&need>cur?need:cur);
+  const d=+$('dest').value,upd=need!=null&&need>d,dn=must!=null&&must<d;
+  $('destNote').textContent=`In ${C.layouts[k]}, ${name.split('/').pop()} sits on L${cur}. Its dependencies reach up to L${need??'–'}; the lowest layer that includes it is L${must??'–'}. Any layer from L${need??0} to L${must??'top'} keeps the rules.`;
+  $('mv').innerHTML=[[`<span class="verdict ${upd||dn?'bad':'good'}">${upd||dn?'Breaks layering':'Clean'}</span>`,upd?`it still includes code on L${need}`:dn?`code on L${must} includes it`:'nothing points the wrong way'],
+    [num(incl),'#include lines in other files to rewrite if it moves on disk'],[num(tus),'translation units that recompile'],[esc(target||'none'),'CMake target it leaves'],[fmt(lines),'lines that move']]
+    .map(([b,t])=>`<div class="st"><b>${b}</b><span>${t}</span></div>`).join('');
+}
+function moveTable(){
+  $('mvT').tBodies[0].innerHTML=D.moves.map(m=>`<tr><td data-l="Move"><code>${esc(m.what)}</code></td><td data-l="To"><code>${esc(m.dest)}</code></td><td class="n" data-l="Includes">${m.include_lines_to_rewrite}</td><td class="n" data-l="TUs">${m.tus_recompiled}</td><td data-l="Links">${esc(m.links_to_add.join(', ')||'none')}</td><td data-l="Verdict">${esc(m.verdict)}</td></tr>`).join('')||'<tr><td colspan="6">None.</td></tr>';
+  $('comps').innerHTML=D.components.rows.map(r=>`<option value="${esc(r[0])}">`).join('');
+}
+
+function build(){
+  const c=cutd(),b=c.build,secs=c.build_total[1]!=null;
+  const us=Object.entries(b).sort((x,y)=>(secs?y[1].seconds-x[1].seconds:y[1].parsed_lines-x[1].parsed_lines));
+  const tot=c.build_total;
+  $('buildH').textContent=secs?`A full build compiles ${num(D.tree.tus)} TUs in ${num(Math.round(tot[1]))} CPU seconds; ${us[0]?.[0]||''} takes the most`:`Each production TU parses ${num(Math.round(tot[0]/D.tree.tus))} lines of SCIRun headers on average, ${fmt(tot[0])} in all`;
+  $('bcol').textContent=secs?'CPU seconds':'Parsed lines';
+  $('bT').tBodies[0].innerHTML=us.slice(0,30).map(([u,v])=>`<tr><td><code>${esc(u)}</code></td><td class="n">${v.tus}</td><td class="n">${secs?num(Math.round(v.seconds)):fmt(v.parsed_lines)}</td><td class="n">${num(v.exposure)}</td><td class="n">${v.api_headers}</td></tr>`).join('');
+  const th=D.tree.top_headers,mx=th[0][1];
+  $('hdrs').innerHTML=th.slice(0,12).map(([h,n])=>`<div class="hb"><code title="${esc(h)}">${esc(h.replace(/^Core\//,''))}</code><div><div class="t" style="width:${(100*n/mx).toFixed(1)}%"></div></div><span class="v">${num(n)}</span></div>`).join('');
+}
+
+function keep(){
+  const L=lay(),h=L.history;
+  $('keepH').textContent=L.title==='as-is'?'As-is has no rules to keep, only cycles to watch':`${h.failing} of ${h.commits} commits would have failed; ${h.crossing} crossed a boundary and deserve a second look`;
+  $('keepFig').innerHTML=[[h.failing,'commits that add an upward include (CI fails)'],[h.crossing,'commits adding includes across units at depth 2'],[h.map_edits,'commits adding sources no row covers (map edit)'],[L.rows.length,'rows in the map'],['0.3 s','to check the whole tree'],[`${h.first} to ${h.last}`,'history replayed']]
+    .map(([b,t])=>`<div class="st"><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
+  $('keepNote').textContent=`Because rows match directory prefixes, new files and subdirectories inherit their parent's row, so ${h.map_edits?'only '+h.map_edits:'none'} of these commits would have touched the map. Keeping the rules means one ctest that runs the check, a CODEOWNERS line for the map file, and fixing the ${L.work.upward_include_lines} existing violations first. The derived bottom-up layout always passes history, because it was derived from that history. That makes it a record of how things are, not a rule.`;
+  const rows=h.rows.filter(r=>r.cross.length||r.n_upward);
+  $('hT').tBodies[0].innerHTML=rows.slice(-40).reverse().map(r=>`<tr><td data-l="Commit"><code>${esc(r.id)}</code> ${esc(r.date)}</td><td data-l="Change">${esc(r.msg)}</td><td data-l="Crossed">${r.n_upward?'<span class="bad">upward</span> ':''}${esc(r.cross.slice(0,2).map(e=>e[0]+' → '+e[1]).join('; '))}${r.cross.length>2?' …':''}</td></tr>`).join('')||'<tr><td colspan="3">None.</td></tr>';
+}
+
+const CATS=[['declared + included','Consistent: included, and linked for its symbols','var(--c1)'],['declared, header-only use','Linked, but only header-only code is used','var(--c0)'],
+ ['declared, used via other headers','Linked; symbols used through another target\'s headers','var(--c0)'],
+ ['undeclared, linked transitively','Included and needs symbols; the link arrives through another target','var(--c2)'],
+ ['undeclared, used via other headers','Never included or linked, yet its symbols are used (inline code from others\' headers)','var(--c2)'],
+ ['undeclared, header-only','Included, header-only, no link needed','var(--c3)'],
+ ['undeclared, unresolved','Included and needs symbols, no declared path at all','var(--red)'],
+ ['declared, unused','Linked, but no include and no symbol: safe to delete','var(--red)'],
+ ['declared, never included','Linked, never included; not built here, so symbols unknown','var(--mut)']];
+function links(){
+  const S=D.links.summary,tot=Object.values(S).reduce((a,b)=>a+b,0),mx=Math.max(...Object.values(S));
+  const agree=(S['declared + included']||0)+(S['declared, header-only use']||0);
+  $('linkH').textContent=`Yes, and they disagree on ${tot-agree} of ${tot} target pairs`;
+  $('linkAns').textContent=`Include edges are compile-time and come from the source. Declared links come from each TARGET_LINK_LIBRARIES. Only ${agree} of ${tot} target pairs agree. ${S['undeclared, linked transitively']||0} pairs compile against a target they never name and link only because a neighbour pulls it in. That breaks the moment a repo split or a static link reorders things. ${S['undeclared, unresolved']||0} have no declared path at all and work only because the final executable links everything. ${S['declared, unused']||0} declared links have no include and no symbol behind them in the built code, so they can go. ${S['undeclared, used via other headers']||0} pairs are the reverse: no include and no declared link, yet the objects use the other target's symbols, through inline code in a third target's headers. Those are invisible to an include checker and only nm finds them.`+(D.measurement?' Symbols come from nm on every object file of the headless build. GUI targets were not built, so their symbol columns are empty.':'');
+  $('lk').innerHTML=CATS.filter(c=>S[c[0]]).map(([k,t,col])=>`<div class="hb" style="grid-template-columns:minmax(0,15em) minmax(0,1fr) 4em"><span>${esc(t)}</span><div><div class="t" style="background:${col};width:${(100*S[k]/mx).toFixed(1)}%"></div></div><span class="v">${S[k]}</span></div>`).join('');
+  $('lsel').innerHTML=CATS.filter(c=>S[c[0]]).map(([k])=>`<option ${k==='declared, unused'?'selected':''}>${esc(k)}</option>`).join('');
+  $('symcol').style.display=D.measurement?'':'none';
+  lrows();
+}
+function lrows(){
+  const k=$('lsel').value,sym=!!D.measurement;
+  $('lT').tBodies[0].innerHTML=D.links.pairs.filter(p=>p.cat===k).map(p=>`<tr><td data-l="Target"><code>${esc(p.a)}</code></td><td data-l="Depends on"><code>${esc(p.b)}</code></td><td class="n" data-l="Includes">${p.includes}</td>${sym?`<td class="n" data-l="Symbols">${p.symbols??0}</td>`:''}</tr>`).join('');
+}
+
+function render(){
+  depth=Math.min(depth,lay().depth);$('depth').max=lay().depth;$('depth').value=depth;
+  $('lay').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===li));
+  $('view').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
+  $('wsel').value=scheme;$('thr').value=thr;$('red').checked=reduce;
+  prep();fig.hidden=view!=='layers';
+  draw();matrix();focus();inspect();stats();direction();work();moves();build();keep();weightsSec();splitSec();
+  try{localStorage.setItem('archlab3',JSON.stringify({li,depth,view,scheme,thr,reduce}))}catch(e){}
+}
+$('depth').addEventListener('input',e=>{depth=+e.target.value;sel=null;selE=null;render()});
+$('view').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{view=b.dataset.v;render()}));
+$('wsel').addEventListener('change',e=>{scheme=e.target.value;render()});
+$('thr').addEventListener('input',e=>{thr=+e.target.value;render()});
+$('red').addEventListener('change',e=>{reduce=e.target.checked;render()});
+$('comp').addEventListener('change',()=>{$('dest').value='';moves()});$('comp').addEventListener('input',()=>{if(D.components.rows.some(r=>r[0]===$('comp').value)){$('dest').value='';moves()}});
+$('dest').addEventListener('change',moves);$('lsel').addEventListener('change',lrows);
+$('cp').addEventListener('click',async e=>{try{await navigator.clipboard.writeText($('cmds').textContent);e.target.textContent='Copied'}catch(x){e.target.textContent='Select the text to copy'}});
+
+fetch('lab.json').then(r=>r.json()).then(d=>{D=d;if(li>=D.layouts.length)li=D.layouts.findIndex(l=>l.title==='three-tier');
+  if(!D.schemes[scheme])scheme='parsed_lines';
+  $('wsel').innerHTML=Object.keys(D.schemes).filter(k=>D.measurement||!MEASURED.has(k)).map(k=>`<option value="${k}" title="${esc(D.schemes[k])}">${esc(SNAME[k])}</option>`).join('');
+  header();size();moveTable();links();render();
+  const ro=new ResizeObserver(()=>{draw();direction()});ro.observe(svg);ro.observe($('cc'));
+}).catch(e=>{$('prov').textContent='Could not load lab.json: '+e.message});
+}
+</script>
+</body></html>

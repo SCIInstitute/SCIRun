@@ -47,14 +47,27 @@ def levels(nodes, adj):
 
 
 class Analysis:
-    def __init__(self, tree, targets, layout):
-        self.T, self.C, self.L = tree, targets, layout
+    def __init__(self, tree, targets, layout, meas=None):
+        self.T, self.C, self.L, self.M = tree, targets, layout, meas
         self.tgt = file_targets(targets)
         self.row = {p: layout.owner(prod_dir(f.dir)) for p, f in tree.files.items()}
         self.edges = [(f.path, ln, t) for f in tree.files.values() for t, ln in f.incs]
         self._comp = None
 
     # ---------------------------------------------------------- basics
+    def tu_closure(self, p):
+        """Headers a TU really reads: the compiler's own deps when measured, else the
+        static include walk (which also follows includes behind #ifdef)."""
+        if self.M and p in self.M.tus:
+            return frozenset(h for h in self.M.tus[p]['inc'] if h in self.T.files)
+        return self.T.closure(p)
+
+    def prod_tus(self):
+        return [f for f in self.T.tus() if not f.test]
+
+    def secs(self):
+        return self.M.seconds() if self.M else {}
+
     def layer(self, p):
         r = self.row.get(p)
         return r.layer if r else ANY
@@ -163,13 +176,14 @@ class Analysis:
     def build(self, depth, secs=None):
         """Static compile cost (lines each TU parses, internal headers only) and how far
         a header change in one unit reaches into others. secs: TU path -> real seconds."""
-        tus = [f for f in self.T.tus() if not f.test]
+        tus = self.prod_tus()
+        secs = secs if secs is not None else (self.secs() or None)
         reach = collections.Counter()
         unit_cost, unit_secs, unit_tus = collections.Counter(), collections.Counter(), collections.Counter()
         exposure = collections.defaultdict(set)  # unit -> TUs outside it that include its headers
         total = 0
         for f in tus:
-            cl = self.T.closure(f.path)
+            cl = self.tu_closure(f.path)
             cost = f.lines + sum(self.T.files[h].lines for h in cl)
             total += cost
             u = self.unit(f.path, depth)
@@ -201,6 +215,12 @@ class Analysis:
         include (a file of A includes a header owned by B), declared (target_link_libraries),
         and, with symbols, actual (A has an undefined symbol that B defines)."""
         C = self.C
+        if symbols is None and self.M:
+            symbols = collections.Counter()
+            for (x, y), n in self.M.symbols.items():
+                a, b = self.tgt.get(x), self.tgt.get(y)
+                if a and b and a != b:
+                    symbols[(a, b)] += n
         has_src = {t.name: {os.path.splitext(s)[0] for s in t.sources if not s.endswith(HDR)} for t in C.values()}
         inc, needs = collections.Counter(), set()
         for s, ln, t in self.edges:
@@ -220,21 +240,21 @@ class Analysis:
                             seen.add(b); st.append(b)
                 closure[a] = seen
             return closure[a]
+        built = {self.tgt[p] for p in (self.M.tus if self.M else ()) if p in self.tgt}
         pairs = []
-        for a, b in sorted(set(inc) | declared | set(symbols or ())):
-            if C[a].kind == 'test' and not (a, b) in declared and b not in reach(a):
-                pass
+        for a, b in sorted(set(inc) | declared | {k for k, v in (symbols or {}).items() if v}):
             d, i = (a, b) in declared, (a, b) in inc
+            sym = symbols.get((a, b), 0 if a in built else None) if symbols is not None else None
             if d and i:
                 cat = 'declared + included' if (a, b) in needs else 'declared, header-only use'
             elif i:
                 cat = ('undeclared, header-only' if (a, b) not in needs else
                        'undeclared, linked transitively' if b in reach(a) else 'undeclared, unresolved')
             elif d:
-                cat = 'declared, never included'
+                cat = ('declared, never included' if sym is None else
+                       'declared, used via other headers' if sym else 'declared, unused')
             else:
-                cat = 'symbols only'
-            sym = symbols.get((a, b)) if symbols else None
+                cat = 'undeclared, used via other headers'
             pairs.append(dict(a=a, b=b, cat=cat, includes=inc.get((a, b), 0), symbols=sym, kind=C[a].kind))
         def unit_of_target(t):
             us = collections.Counter(self.unit(s, depth) for s in C[t].sources)
@@ -293,45 +313,15 @@ class Analysis:
                     verdict='clean' if not up and not down else 'creates violations')
 
     # ---------------------------------------------------------- history
-    @staticmethod
-    def _shallow(repo):
-        r = subprocess.run(['git', '-C', repo, 'rev-parse', '--git-path', 'shallow'], capture_output=True, text=True)
-        p = os.path.join(repo, r.stdout.strip())
-        return set(open(p).read().split()) if os.path.exists(p) else set()
 
     def history(self, repo, depth, limit=None):
         """Replay git history: which commits added an include this layout forbids, or a
         dependency between units that did not exist before (a review signal)."""
-        root = os.path.relpath(self.T.root, repo).replace(os.sep, '/')
-        cmd = ['git', '-C', repo, 'log', '--no-merges', '--reverse', '-U0', '-p', '--format=@@@%h %ad %s',
-               '--date=short', '--', root]
-        if limit:
-            cmd[4:4] = [f'-{limit}']
-        out = subprocess.run(cmd, capture_output=True, text=True, errors='ignore').stdout
-        inc = re.compile(r'^([+-])\s*#\s*include\s*[<"]([^>"]+)[>"]')
-        commits, cur, f = [], None, None
-        for line in out.splitlines():
-            if line.startswith('@@@'):
-                hid, date, *msg = line[3:].split(' ', 2)
-                cur = dict(id=hid, date=date, msg=(msg or [''])[0][:80], add=collections.defaultdict(set),
-                           rem=collections.defaultdict(set), touched=set())
-                commits.append(cur)
-            elif line.startswith(('+++ ', '--- ')):
-                if line.startswith('+++ '):
-                    f = line[6:] if line.startswith('+++ b/') and line[6:].startswith(root + '/') else None
-                    if f:
-                        f = f[len(root) + 1:]
-                        if f.split('/')[0] in self.T.skip:
-                            f = None
-                        else:
-                            cur['touched'].add(f)
-            elif f and cur is not None:
-                m = inc.match(line)
-                if m:
-                    cur['add' if m.group(1) == '+' else 'rem'][f].add(m.group(2))
-        grafts = self._shallow(repo)
-        commits = [c for c in commits if not any(g.startswith(c['id']) for g in grafts)]  # grafts add the whole tree
-        for c in commits:
+        commits = git_commits(repo, self.T.root, tuple(sorted(self.T.skip)), limit)
+        out = []
+        for c0 in commits:
+            c = dict(c0)
+            out.append(c)
             c['up'], c['new_edges'] = [], set()
             c['unmapped'] = sorted({f for f in c['touched'] if f.endswith(HDR + ('.c', '.cc', '.cpp', '.cxx'))
                                     and not self.L.owner(prod_dir(os.path.dirname(f)))})
@@ -352,11 +342,54 @@ class Analysis:
                         c['new_edges'].add((ua, ub))
         rows = [dict(id=c['id'], date=c['date'], msg=c['msg'], files=len(c['touched']), upward=c['up'][:5],
                      n_upward=len(c['up']), cross=[list(e) for e in sorted(c['new_edges'])], unmapped=c['unmapped'][:5])
-                for c in commits]
+                for c in out]
         return dict(commits=len(rows), failing=sum(1 for r in rows if r['n_upward']),
                     crossing=sum(1 for r in rows if r['cross']), map_edits=sum(1 for r in rows if r['unmapped']),
                     first=rows[0]['date'] if rows else None, last=rows[-1]['date'] if rows else None, rows=rows,
                     note='cross: unit pairs a commit added an #include across (not necessarily a new dependency)')
+
+
+_GIT = {}
+
+
+def git_commits(repo, src_root, skip=(), limit=None):
+    """Parsed `git log -p` over src_root: per commit, files touched and #include lines
+    added/removed per file. Shallow-clone grafts are dropped: they add the whole tree."""
+    key = (repo, src_root, skip, limit)
+    if key in _GIT:
+        return _GIT[key]
+    root = os.path.relpath(src_root, repo).replace(os.sep, '/')
+    cmd = ['git', '-C', repo, 'log', '--no-merges', '--reverse', '-U0', '-p', '--format=@@@%h %ad %s',
+           '--date=short', '--', root]
+    if limit:
+        cmd[4:4] = [f'-{limit}']
+    out = subprocess.run(cmd, capture_output=True, text=True, errors='ignore').stdout
+    inc = re.compile(r'^([+-])\s*#\s*include\s*[<"]([^>"]+)[>"]')
+    commits, cur, f = [], None, None
+    for line in out.splitlines():
+        if line.startswith('@@@'):
+            hid, date, *msg = line[3:].split(' ', 2)
+            cur = dict(id=hid, date=date, msg=(msg or [''])[0][:80], add=collections.defaultdict(set),
+                       rem=collections.defaultdict(set), touched=set())
+            commits.append(cur)
+        elif line.startswith('+++ ') or line.startswith('--- a/'):
+            path = line[6:] if line[4:6] in ('b/', 'a/') else None
+            if path and path.startswith(root + '/') and path[len(root) + 1:].split('/')[0] not in skip:
+                path = path[len(root) + 1:]
+                cur['touched'].add(path)
+                f = path if line.startswith('+++') else f
+            elif line.startswith('+++ '):
+                f = None
+        elif f and cur is not None:
+            m = inc.match(line)
+            if m:
+                cur['add' if m.group(1) == '+' else 'rem'][f].add(m.group(2))
+    r = subprocess.run(['git', '-C', repo, 'rev-parse', '--git-path', 'shallow'], capture_output=True, text=True)
+    sp = os.path.join(repo, r.stdout.strip())
+    grafts = set(open(sp).read().split()) if os.path.exists(sp) else set()
+    commits = [c for c in commits if not any(g.startswith(c['id']) for g in grafts)]
+    _GIT[key] = commits
+    return commits
 
 
 def ninja_seconds(build_dir, src_root):

@@ -8,10 +8,15 @@
   python3 scripts/archmap build   [--build B]            compile cost and cross-unit rebuild reach
   python3 scripts/archmap history [--map M] [--limit N]  what keeping the rules would have cost
   python3 scripts/archmap derive  [--bands N]            write a bottom-up layout from the code
-  python3 scripts/archmap export  OUT.json [--build B]   everything, for the lab page
+  python3 scripts/archmap weights [--map M] [--by S]     every edge under every weight scheme
+  python3 scripts/archmap blast   FILE|DIR|TARGET        who recompiles, across every layout
+  python3 scripts/archmap split   HEADER|TARGET [-k N]   simulate breaking it up, blast radius after
+  python3 scripts/archmap measure BUILD_DIR [OUT]        capture a build: deps, seconds, symbols
+  python3 scripts/archmap export  OUT.json               everything, for the lab page
 
-Layouts live in docs/architecture/layouts/*.archmap. --build points at an inner build
-directory (with .ninja_log and compile_commands.json) for real seconds and nm symbols.
+Layouts live in docs/architecture/layouts/*.archmap. Build measurements live in
+docs/architecture/measurements/*.json.gz (made by `measure`); the newest one is used
+automatically, so no build is needed to analyse. --no-measure ignores them.
 """
 import argparse, collections, glob, json, os, sys, time
 
@@ -19,13 +24,26 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from archmap.model import Tree, parse_cmake            # noqa: E402
 from archmap.layout import Layout, ANY                 # noqa: E402
 from archmap import analysis as A                      # noqa: E402
+from archmap import experiments as X                   # noqa: E402
+from archmap.measure import Measurement, capture       # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, '..', '..'))
 LAYOUTS = os.path.join(REPO, 'docs', 'architecture', 'layouts')
 DEFAULT = os.path.join(LAYOUTS, 'three-tier.archmap')
+MEASURE_DIR = os.path.join(REPO, 'docs', 'architecture', 'measurements')
 
 _cache = {}
+USE_MEASURE = True
+
+
+def measurement():
+    if not USE_MEASURE:
+        return None
+    if 'M' not in _cache:
+        fs = sorted(glob.glob(os.path.join(MEASURE_DIR, '*.json.gz')), key=os.path.getmtime)
+        _cache['M'] = Measurement(fs[-1]) if fs else None
+    return _cache['M']
 
 
 def load(map_path):
@@ -34,7 +52,11 @@ def load(map_path):
     if key not in _cache:
         _cache[key] = (Tree(L.root(), L.skip()), parse_cmake(L.root(), L.skip()))
     T, C = _cache[key]
-    return A.Analysis(T, C, L)
+    return A.Analysis(T, C, L, measurement())
+
+
+def layouts():
+    return [load(m) for m in sorted(glob.glob(os.path.join(LAYOUTS, '*.archmap')))]
 
 
 def summary(an, depth, secs=None):
@@ -141,7 +163,7 @@ def cmd_links(a):
 
 def cmd_build(a):
     an = load(a.map)
-    secs = A.ninja_seconds(a.build, an.T.root) if a.build else None
+    secs = A.ninja_seconds(a.build, an.T.root) if a.build else an.secs() or None
     b = an.build(a.depth, secs)
     print(f"{b['tus']} production TUs parse {b['parsed_lines']:,} lines of internal code"
           + (f", {b['seconds']:.0f} s measured" if secs else ''))
@@ -197,16 +219,103 @@ def cmd_derive(a):
         print(f'{d:{w}} {name:58} {lvl}')
 
 
+def cmd_weights(a):
+    an = load(a.map)
+    W = X.edge_weights(an, a.depth, REPO)
+    keys = list(X.SCHEMES)
+    short = ['incl', 'files', 'hdrs', 'iface', 'TUs', 'secs', 'parsed', 'syms', 'link', 'cochg', 'cross']
+    print(f'{an.L.title}, depth {a.depth}: {len(W)} edges, sorted by {a.by}\n')
+    print(f"{'edge':54}" + ''.join(f'{k:>9}' for k in short))
+    for (x, y), w in sorted(W.items(), key=lambda kv: -kv[1][a.by])[:a.top]:
+        print(f'{x + " -> " + y:54}' + ''.join(f'{fmt(w[k]):>9}' for k in keys))
+    print('\n' + '\n'.join(f'  {s:8} {X.SCHEMES[k]}' for s, k in zip(short, keys)))
+
+
+def fmt(v):
+    return f'{v / 1e6:.1f}M' if v >= 1e6 else f'{v / 1e3:.0f}k' if v >= 1e4 else str(round(v, 1))
+
+
+def resolve_files(an, what):
+    if what in an.C:
+        return [s for s in an.C[what].sources if s in an.T.files], f'target {what}'
+    if what in an.T.files:
+        return [what], what
+    fs = [p for p in an.T.files if p.startswith(what.rstrip('/') + '/')]
+    if fs:
+        return fs, f'directory {what}'
+    fs = [p for p, f in an.T.files.items() if f.comp == what]
+    if fs:
+        return fs, f'component {what}'
+    sys.exit(f'nothing matches {what}')
+
+
+def cmd_blast(a):
+    lays = layouts()
+    files, label = resolve_files(lays[0], a.what)
+    tus = X.affected_tus(lays[0], files)
+    sp = X.spread(lays[0], tus)
+    print(f"Editing {label} ({len(files)} files) recompiles {sp['tus']} TUs"
+          + (f", {sp['seconds']:.0f} CPU s" if sp['seconds'] is not None else ''))
+    for an in lays:
+        sp = X.spread(an, tus)
+        print(f'\n  {an.L.title}:')
+        for d in sp['by_depth']:
+            print(f"    depth {d['depth']}: {d['units']} of {d['of']} units, {d['layers']} layers   "
+                  + ', '.join(f'{u} {n}' for u, n in d['top'][:4]))
+
+
+def cmd_split(a):
+    lays = layouts()
+    an = lays[0]
+    if a.what in an.C:
+        for an in lays:
+            r = X.split_library(an, a.what, a.depth)
+            print(f"{an.L.title}: split {a.what} by {r['how']} into {len(r['pieces'])} pieces; "
+                  f"cycles between pieces: {r['cycles'] or 'none'}")
+            w = r['whole']['by_depth'][0]
+            print(f"  whole: {r['whole']['tus']} TUs, {w['units']} units at depth {a.depth}")
+            for p in r['pieces']:
+                d = p['spread']['by_depth'][0]
+                print(f"  {p['name']:28} {p['files']:4} files {p['spread']['tus']:5} TUs {d['units']:3} units")
+        return
+    r = X.split_header(an, a.what, a.k)
+    if 'error' in r:
+        sys.exit(r['error'])
+    b, af = r['before'], r['after']
+    print(f"{a.what}: {r['names']} names, {r['includers']} direct includers")
+    print(f"  edit today rebuilds {b['tus']} TUs; split into {a.k}, an edit rebuilds {af['tus']} on average"
+          + (f" ({b['seconds']:.0f} s -> {af['seconds']:.0f} s)" if b['seconds'] is not None else ''))
+    if r['caveat']:
+        print('  caveat: ' + r['caveat'])
+    for p in r['pieces']:
+        print(f"  piece: {p['names']:3} names, {p['direct_users']:3} users, {p['tus']:5} TUs   e.g. {', '.join(p['sample'][:4])}")
+    for an in lays:
+        print(f'  {an.L.title}: ' + '; '.join(
+            f"depth {d['depth']} {d['units']}->" + '/'.join(str(sp['by_depth'][i]['units']) for sp in r['spread_pieces'])
+            for i, d in enumerate(X.spread(an, X.affected_tus(an, [a.what]))['by_depth'])) + ' units')
+
+
+def cmd_measure(a):
+    os.makedirs(MEASURE_DIR, exist_ok=True)
+    out = a.out or os.path.join(MEASURE_DIR, f"{time.strftime('%Y%m%d')}-{a.name}.json.gz")
+    root = Layout(DEFAULT).root()
+    d = capture(a.build_dir, root, out, a.note)
+    n = sum(1 for t in d['tus'].values() if t['s'] is not None)
+    print(f"{out}: {len(d['tus'])} TUs with deps, {n} with seconds, {len(d['symbols'])} symbol edges "
+          f"({os.path.getsize(out) // 1024} KB)")
+
+
+def _piece_tus(an, h, r):
+    # split_header drops TU lists from its result; recompute them per piece
+    full = X.split_header(an, h, len(r['pieces']), keep_tus=True)
+    return [p['tu_list'] for p in full['pieces']]
+
+
 def cmd_export(a):
     maps = sorted(glob.glob(os.path.join(LAYOUTS, '*.archmap')))
     out = dict(generated=time.strftime('%Y-%m-%d'), layouts=[])
-    secs, sym = {}, None
     first = load(maps[0])
-    if a.build:
-        secs = A.ninja_seconds(a.build, first.T.root)
-        sym, libs = A.symbol_links(a.build, first.C)
-        out['built_libs'] = len(libs)
-    out['measured_tus'] = len(secs)
+    secs = first.secs() or None
     for m in maps:
         an = load(m)
         t0 = time.time()
@@ -216,7 +325,9 @@ def cmd_export(a):
             nodes, iface, impl, cyc = an.unit_graph(k)
             s = summary(an, k, secs) if k else None
             b = an.build(k, secs)
-            lay['cuts'].append(dict(depth=k, summary=s,
+            W = X.edge_weights(an, k, REPO) if k else {}
+            keys = list(X.SCHEMES)
+            lay['cuts'].append(dict(depth=k, summary=s, weights=[[x, y, [w[q] for q in keys], w['top']] for (x, y), w in W.items()],
                                     nodes=[[u, n, an.L.unit_layer(u) if k else 0] for u, n in sorted(nodes.items())],
                                     iface=[[x, y, n] for (x, y), n in iface.items()],
                                     impl=[[x, y, n] for (x, y), n in impl.items()],
@@ -228,7 +339,7 @@ def cmd_export(a):
         h = an.history(REPO, min(2, an.L.depth))
         lay['history'] = {k: v for k, v in h.items() if k != 'rows'}
         lay['history']['rows'] = [r for r in h['rows'] if r['n_upward'] or r['unmapped'] or r['cross']][:150]
-        lk = an.links(an.L.depth, sym)
+        lk = an.links(an.L.depth)
         out.setdefault('links', dict(pairs=[p for p in lk['pairs'] if p['kind'] != 'test'], summary=lk['summary'],
                                      unowned_sources=lk['unowned_sources']))
         lay['links'] = dict(target_unit=lk['target_unit'])
@@ -288,6 +399,34 @@ def cmd_export(a):
             row.append([lay_c, need, must])
         comps.append(row)
     out['components'] = dict(layouts=[an.L.title for an in lays], rows=comps)
+    out['schemes'] = X.SCHEMES
+    M = measurement()
+    out['measurement'] = M.meta if M else None
+    if M:
+        out['measured_tus'] = sum(1 for v in M.tus.values() if v['s'] is not None)
+        ext = collections.Counter()
+        for v in M.tus.values():
+            ext.update(v['ext'])
+        out['external_headers'] = ext.most_common(10)
+        inner = sum(len(v['inc']) for v in M.tus.values())
+        out['ext_share'] = round(100 * sum(ext.values()) / (sum(ext.values()) + inner))
+    lays = layouts()
+    hdrs, libs = X.biggest(lays[0], 6)
+    exp = dict(headers=[], libraries=[])
+    for h in hdrs:
+        r = X.split_header(lays[0], h, 3)
+        if 'error' in r or not r['after']['tus']:
+            continue  # no usable lexical usage: nothing to show
+        tus = X.affected_tus(lays[0], [h])
+        pts = _piece_tus(lays[0], h, r)
+        per = {an.L.title: dict(before=X.spread(an, tus)['by_depth'], pieces=[X.spread(an, t)['by_depth'] for t in pts])
+               for an in lays}
+        r.pop('spread_before'); r.pop('spread_pieces')
+        r['layouts'] = per
+        exp['headers'].append(r)
+    for t in libs[:4]:
+        exp['libraries'].append({an.L.title: X.split_library(an, t, min(2, an.L.depth)) for an in lays})
+    out['experiments'] = exp
     json.dump(out, open(a.out, 'w'), separators=(',', ':'), default=list)
     print(f'wrote {a.out} ({os.path.getsize(a.out) // 1024} KB)', file=sys.stderr)
 
@@ -310,8 +449,16 @@ def main():
     s = sp('history', cmd_history); s.add_argument('--limit', type=int); s.add_argument('-v', '--verbose', action='store_true')
     s = sp('derive', cmd_derive); s.add_argument('--bands', type=int, default=4); s.add_argument('--dir-depth', type=int)
     s.add_argument('--as-is', action='store_true', help='name every directory by its path, no layers')
+    s = sp('weights', cmd_weights); s.add_argument('--by', default='parsed_lines', choices=list(X.SCHEMES)); s.add_argument('--top', type=int, default=40)
+    s = sp('blast', cmd_blast); s.add_argument('what')
+    s = sp('split', cmd_split); s.add_argument('what'); s.add_argument('-k', type=int, default=3)
+    s = sp('measure', cmd_measure); s.add_argument('build_dir'); s.add_argument('out', nargs='?')
+    s.add_argument('--name', default='linux-gcc-headless'); s.add_argument('--note', default='')
     s = sp('export', cmd_export); s.add_argument('out'); s.add_argument('--build')
+    p.add_argument('--no-measure', action='store_true', help='ignore captured build measurements')
     a = p.parse_args()
+    global USE_MEASURE
+    USE_MEASURE = not a.no_measure
     return a.f(a) or 0
 
 
