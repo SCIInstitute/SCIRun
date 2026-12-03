@@ -1,4 +1,4 @@
-# SCIRun physical -> logical architecture map. Checked by scripts/archmap.py.
+# SCIRun physical -> logical architecture map. Checked by scripts/archmap.
 #
 # One row per directory prefix; the longest prefix owns a directory.
 # Test directories (Tests/, Test/) belong to the row that owns their parent.
@@ -13,7 +13,8 @@
 # Moving a directory on disk changes the path column only. Re-homing it
 # logically changes the logical column only. Neither needs the other.
 
-@root ../../src
+@root ../../../src
+@description Top-down: three tiers (foundation, engine, app) chosen by intent, then directories assigned to them.
 @skip Externals Resources ExampleNets Documentation Samples include
 
 # path                               logical                          layer  namespace
