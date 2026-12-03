@@ -1183,17 +1183,10 @@ void VtkGeometryBuilder::addTextLabels(FieldHandle field, ColorMapHandle colorMa
   }
 }
 
-VtkGeometryObjectHandle VtkGeometryBuilder::addDataValues(FieldHandle field, ColorMapHandle colorMap) const
+std::array<double, 2> VtkGeometryBuilder::addNodeLabels(
+    Core::Datatypes::VtkGeometryObjectHandle obj,
+    FieldHandle field) const
 {
-  auto obj = makeObject(field);
-  obj->type = GeometryType::TEXT_LABELS;
-  obj->textStyle.size = algorithm_.get(Parameters::TextSize).toInt();
-  ColorRGB c(algorithm_.get(Parameters::TextColor).toString());
-  obj->textStyle.color[0] = static_cast<float>(c.r());
-  obj->textStyle.color[1] = static_cast<float>(c.g());
-  obj->textStyle.color[2] = static_cast<float>(c.b());
-  int coloring = algorithm_.get(Parameters::TextColoring).toInt();
-
   auto facade = field->mesh()->getFacade();
   auto vfield = field->vfield();
 
@@ -1216,6 +1209,67 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addDataValues(FieldHandle field, Col
     obj->textLabels.push_back({p, std::to_string(value), value});
   }
 
+  return {minValue, maxValue};
+}
+
+std::array<double, 2> VtkGeometryBuilder::addCellLabels(
+    Core::Datatypes::VtkGeometryObjectHandle obj,
+    FieldHandle field) const
+{
+  auto facade = field->mesh()->getFacade();
+  auto vfield = field->vfield();
+
+  double minValue = std::numeric_limits<double>::max();
+  double maxValue = std::numeric_limits<double>::lowest();
+
+  for (const auto& elem : facade->cells())
+  {
+    double value = 0.0;
+    vfield->get_value(value, elem.index());
+
+    minValue = std::min(minValue, value);
+    maxValue = std::max(maxValue, value);
+
+    Point center = elem.center();
+
+    obj->textLabels.push_back({center, std::to_string(value), value});
+  }
+
+  return {minValue, maxValue};
+}
+
+VtkGeometryObjectHandle VtkGeometryBuilder::addDataValues(FieldHandle field, ColorMapHandle colorMap) const
+{
+  auto obj = makeObject(field);
+  obj->type = GeometryType::TEXT_LABELS;
+  obj->textStyle.size = algorithm_.get(Parameters::TextSize).toInt();
+  ColorRGB c(algorithm_.get(Parameters::TextColor).toString());
+  obj->textStyle.color[0] = static_cast<float>(c.r());
+  obj->textStyle.color[1] = static_cast<float>(c.g());
+  obj->textStyle.color[2] = static_cast<float>(c.b());
+  int coloring = algorithm_.get(Parameters::TextColoring).toInt();
+
+  auto vfield = field->vfield();
+  if (!vfield->is_scalar())
+  {
+    return obj;
+  }
+
+  std::array<double, 2> valueRange{0, 1};
+
+  if (vfield->basis_order() == 0)
+  {
+    valueRange = addCellLabels(obj, field);
+  }
+  else if (vfield->basis_order() == 1)
+  {
+    valueRange = addNodeLabels(obj, field);
+  }
+  else
+  {
+    return obj;
+  }
+
   if (coloring == 1 && colorMap)
   {
     ColorMap_OSP_helper cmp(colorMap);
@@ -1223,7 +1277,9 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addDataValues(FieldHandle field, Col
     obj->tfn.fromColorMap = true;
     obj->tfn.colors = cmp.colorList_;
     obj->tfn.opacities = cmp.opacityList_;
-    obj->tfn.range = {static_cast<float>(minValue), static_cast<float>(maxValue)};
+    obj->tfn.range = {
+        static_cast<float>(valueRange[0]),
+        static_cast<float>(valueRange[1])};
 
     if (obj->tfn.opacities.empty())
     {
