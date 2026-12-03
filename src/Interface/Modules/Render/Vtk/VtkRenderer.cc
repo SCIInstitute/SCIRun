@@ -1276,6 +1276,22 @@ void VtkRenderer::renderTextAsActors(const Core::Datatypes::VtkGeometryObjectHan
 {
   for (const auto& label : geo->textLabels)
   {
+    // evaluate against clipping planes
+    double p[3] = {label.position.x(), label.position.y(), label.position.z()};
+    bool visible = true;
+
+    for (auto& plane : vtkClippingPlanes_)
+    {
+      if (plane->EvaluateFunction(p) < 0.0)
+      {
+        visible = false;
+        break;
+      }
+    }
+
+    if (!visible)
+        continue;
+
     auto actor = vtkSmartPointer<vtkBillboardTextActor3D>::New();
 
     actor->SetInput(label.text.c_str());
@@ -1306,9 +1322,24 @@ void VtkRenderer::renderTextAsHierarchy(const Core::Datatypes::VtkGeometryObject
 
   for (const auto& label : geo->textLabels)
   {
-    points->InsertNextPoint(label.position.x(), label.position.y(), label.position.z());
+    //evaluate against clipping planes
+    double p[3] = {label.position.x(), label.position.y(), label.position.z()};
+    bool visible = true;
 
-    labels->InsertNextValue(label.text);
+    for (auto& plane : vtkClippingPlanes_)
+    {
+      if (plane->EvaluateFunction(p) < 0.0)
+      {
+        visible = false;
+        break;
+      }
+    }
+
+    if (visible)
+    {
+      points->InsertNextPoint(label.position.x(), label.position.y(), label.position.z());
+      labels->InsertNextValue(label.text);
+    }
   }
 
   auto polyData = vtkSmartPointer<vtkPolyData>::New();
