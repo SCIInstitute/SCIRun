@@ -106,11 +106,6 @@ VtkGeometryBuilder::buildGeometryObject(
 
     bool showEdges = algorithm_.get(VtkVisualization::Parameters::ShowEdges).toBool();
     bool showNodes = algorithm_.get(VtkVisualization::Parameters::ShowNodes).toBool();
-    bool showDataValues = algorithm_.get(VtkVisualization::Parameters::ShowDataValues).toBool();
-    bool showNodeIndices = algorithm_.get(VtkVisualization::Parameters::ShowNodeIndices).toBool();
-    bool showEdgeIndices = algorithm_.get(VtkVisualization::Parameters::ShowEdgeIndices).toBool();
-    bool showFaceIndices = algorithm_.get(VtkVisualization::Parameters::ShowFaceIndices).toBool();
-    bool showCellIndices = algorithm_.get(VtkVisualization::Parameters::ShowCellIndices).toBool();
 
     if (info.is_trisurfmesh())
     {
@@ -161,30 +156,7 @@ VtkGeometryBuilder::buildGeometryObject(
         add(addStreamline(field, colorMap));
     }
 
-    if (showDataValues)
-    {
-      add(addDataValues(field, colorMap));
-    }
-
-    if (showNodeIndices)
-    {
-      add(addNodeLabels(field, colorMap));
-    }
-
-    if (showEdgeIndices)
-    {
-      add(addEdgeLabels(field, colorMap));
-    }
-
-    if (showFaceIndices)
-    {
-      add(addFaceLabels(field, colorMap));
-    }
-
-    if (showCellIndices)
-    {
-      add(addCellLabels(field, colorMap));
-    }
+    addTextLabels(field, colorMap);
 
     return finalize();
 }
@@ -1175,6 +1147,40 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addSphere(FieldHandle field, ColorMa
 #endif
 
   return obj;
+}
+
+void VtkGeometryBuilder::addTextLabels(FieldHandle field, ColorMapHandle colorMap)
+{
+  bool showDataValues = algorithm_.get(VtkVisualization::Parameters::ShowDataValues).toBool();
+  bool showNodeIndices = algorithm_.get(VtkVisualization::Parameters::ShowNodeIndices).toBool();
+  bool showEdgeIndices = algorithm_.get(VtkVisualization::Parameters::ShowEdgeIndices).toBool();
+  bool showFaceIndices = algorithm_.get(VtkVisualization::Parameters::ShowFaceIndices).toBool();
+  bool showCellIndices = algorithm_.get(VtkVisualization::Parameters::ShowCellIndices).toBool();
+
+  if (showDataValues)
+  {
+    add(addDataValues(field, colorMap));
+  }
+
+  if (showNodeIndices)
+  {
+    add(addNodeLabels(field, colorMap));
+  }
+
+  if (showEdgeIndices)
+  {
+    add(addEdgeLabels(field, colorMap));
+  }
+
+  if (showFaceIndices)
+  {
+    add(addFaceLabels(field, colorMap));
+  }
+
+  if (showCellIndices)
+  {
+    add(addCellLabels(field, colorMap));
+  }
 }
 
 VtkGeometryObjectHandle VtkGeometryBuilder::addDataValues(FieldHandle field, ColorMapHandle colorMap) const

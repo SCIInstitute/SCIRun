@@ -76,6 +76,7 @@ namespace SCIRun
 
            Core::Datatypes::VtkGeometryObjectHandle addCylinder(FieldHandle field, Core::Datatypes::ColorMapHandle colorMap) const;
 
+           void addTextLabels(FieldHandle field, Core::Datatypes::ColorMapHandle colorMap);
            Core::Datatypes::VtkGeometryObjectHandle addDataValues(FieldHandle field, Core::Datatypes::ColorMapHandle colorMap) const;
            Core::Datatypes::VtkGeometryObjectHandle addNodeLabels(FieldHandle field, Core::Datatypes::ColorMapHandle colorMap) const;
            Core::Datatypes::VtkGeometryObjectHandle addEdgeLabels(FieldHandle field, Core::Datatypes::ColorMapHandle colorMap) const;
