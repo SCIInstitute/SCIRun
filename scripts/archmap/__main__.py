@@ -1,24 +1,25 @@
-"""archmap: experiment with physical/logical layouts of a C++ tree.
+"""archmap: experiment with physical/logical layouts of a C/C++ tree.
 
-  python3 scripts/archmap check   [--map M] [--strict]   unmapped dirs, upward includes, cycles
-  python3 scripts/archmap compare [M ...]                every layout side by side
-  python3 scripts/archmap work    [--map M] [--depth N]  what it takes to reach a layout
-  python3 scripts/archmap move    WHAT DEST [--map M]    price moving a file, component or dir
-  python3 scripts/archmap links   [--build B]            include vs declared link vs symbol deps
-  python3 scripts/archmap build   [--build B]            compile cost and cross-unit rebuild reach
-  python3 scripts/archmap history [--map M] [--limit N]  what keeping the rules would have cost
-  python3 scripts/archmap derive  [--bands N]            write a bottom-up layout from the code
-  python3 scripts/archmap weights [--map M] [--by S]     every edge under every weight scheme
-  python3 scripts/archmap blast   FILE|DIR|TARGET        who recompiles, across every layout
-  python3 scripts/archmap split   HEADER|TARGET [-k N]   simulate breaking it up, blast radius after
-  python3 scripts/archmap measure BUILD_DIR [OUT]        capture a build: deps, seconds, symbols
-  python3 scripts/archmap export  OUT.json               everything, for the lab page
+  archmap init    [--root SRC]                 create .archmap/ with three starter layouts
+  archmap check   [--map M] [--strict]         unmapped dirs, upward includes, cycles
+  archmap compare [M ...]                      every layout side by side
+  archmap work    [--map M] [--depth N]        what it takes to reach a layout
+  archmap move    WHAT DEST [--map M]          price moving a file, component or dir
+  archmap weights [--map M] [--by S]           every edge under every weight scheme
+  archmap blast   FILE|DIR|TARGET              who recompiles, across every layout
+  archmap split   HEADER|TARGET [-k N]         simulate breaking it up, blast radius after
+  archmap links   [-v]                         include vs declared link vs symbol deps
+  archmap build                                compile cost and cross-unit rebuild reach
+  archmap history [--map M] [-v]               what keeping the rules would have cost
+  archmap derive  [--bands N | --as-is]        print a generated layout
+  archmap measure BUILD_DIR [--name N]         capture a Ninja build: deps, seconds, symbols
+  archmap lab     OUT_DIR                      write the interactive page and its data
 
-Layouts live in docs/architecture/layouts/*.archmap. Build measurements live in
-docs/architecture/measurements/*.json.gz (made by `measure`); the newest one is used
-automatically, so no build is needed to analyse. --no-measure ignores them.
+Run as `python3 <skill>/scripts/archmap ...`. The project's state lives in a home
+directory, found from --home, $ARCHMAP_HOME, or the nearest .archmap/ above the
+current directory: layouts/*.archmap, measurements/*.json.gz, config.archmap.
 """
-import argparse, collections, glob, json, os, sys, time
+import argparse, collections, glob, json, os, shutil, subprocess, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from archmap.model import Tree, parse_cmake            # noqa: E402
@@ -28,13 +29,64 @@ from archmap import experiments as X                   # noqa: E402
 from archmap.measure import Measurement, capture       # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.normpath(os.path.join(HERE, '..', '..'))
-LAYOUTS = os.path.join(REPO, 'docs', 'architecture', 'layouts')
-DEFAULT = os.path.join(LAYOUTS, 'three-tier.archmap')
-MEASURE_DIR = os.path.join(REPO, 'docs', 'architecture', 'measurements')
+# the skill ships the page in assets/; a copy vendored into a project keeps it beside the code
+LAB_HTML = next((p for p in (os.path.join(HERE, '..', '..', 'assets', 'lab.html'), os.path.join(HERE, 'lab.html'))
+                 if os.path.exists(p)), None)
+HOME = LAYOUTS = MEASURE_DIR = DEFAULT = REPO = None
+CONFIG = {}
 
 _cache = {}
 USE_MEASURE = True
+
+
+def find_home(arg):
+    if arg:
+        return os.path.abspath(arg)
+    if os.environ.get('ARCHMAP_HOME'):
+        return os.path.abspath(os.environ['ARCHMAP_HOME'])
+    d = os.getcwd()
+    while True:
+        dot = os.path.join(d, '.archmap')
+        if os.path.isdir(dot):
+            return dot
+        if os.path.isfile(dot):  # a pointer: one line naming the home, relative to this directory
+            return os.path.normpath(os.path.join(d, open(dot).read().strip()))
+        if os.path.dirname(d) == d:
+            return None
+        d = os.path.dirname(d)
+
+
+def read_config(path):
+    meta = {}
+    if os.path.exists(path):
+        for line in open(path):
+            line = line.split('#', 1)[0].strip()
+            if line.startswith('@'):
+                k, _, v = line[1:].partition(' ')
+                meta[k] = v.split()
+    return meta
+
+
+def configure(home):
+    global HOME, LAYOUTS, MEASURE_DIR, DEFAULT, REPO, CONFIG
+    HOME = home
+    LAYOUTS = os.path.join(home, 'layouts')
+    MEASURE_DIR = os.path.join(home, 'measurements')
+    CONFIG = read_config(os.path.join(home, 'config.archmap'))
+    maps = sorted(glob.glob(os.path.join(LAYOUTS, '*.archmap')))
+    if not maps:
+        sys.exit(f'no layouts in {LAYOUTS}; run `archmap init` first')
+    want = CONFIG.get('default', [None])[0]
+    DEFAULT = next((m for m in maps if os.path.splitext(os.path.basename(m))[0] == want), maps[0])
+    root = Layout(DEFAULT).root()
+    r = subprocess.run(['git', '-C', root, 'rev-parse', '--show-toplevel'], capture_output=True, text=True)
+    REPO = r.stdout.strip() or None
+
+
+def cmake_config():
+    cmds = dict(x.split('=', 1) for x in CONFIG.get('cmake-commands', []) if '=' in x)
+    var = dict(x.split('=', 1) for x in CONFIG.get('cmake-vars', []) if '=' in x)
+    return cmds, var
 
 
 def measurement():
@@ -50,9 +102,23 @@ def load(map_path):
     L = Layout(map_path)
     key = (L.root(), tuple(L.skip()))
     if key not in _cache:
-        _cache[key] = (Tree(L.root(), L.skip()), parse_cmake(L.root(), L.skip()))
+        cmds, var = cmake_config()
+        _cache[key] = (Tree(L.root(), L.skip(), CONFIG.get('include-roots', [])),
+                       parse_cmake(L.root(), L.skip(), cmds, var))
     T, C = _cache[key]
     return A.Analysis(T, C, L, measurement())
+
+
+def resolve_map(m):
+    """A layout path, or a name in the home's layouts/."""
+    if m is None:
+        return DEFAULT
+    if os.path.exists(m):
+        return m
+    named = os.path.join(LAYOUTS, f'{m}.archmap')
+    if not os.path.exists(named):
+        sys.exit(f'no layout {m} (looked for {named})')
+    return named
 
 
 def layouts():
@@ -104,7 +170,7 @@ def cmd_check(a):
 
 
 def cmd_compare(a):
-    maps = a.maps or sorted(glob.glob(os.path.join(LAYOUTS, '*.archmap')))
+    maps = [resolve_map(m) for m in a.maps] or sorted(glob.glob(os.path.join(LAYOUTS, '*.archmap')))
     rows = []
     for m in maps:
         an = load(m)
@@ -177,6 +243,8 @@ def cmd_build(a):
 
 
 def cmd_history(a):
+    if not REPO:
+        sys.exit('history needs the source tree to be in a git repository')
     an = load(a.map)
     h = an.history(REPO, a.depth, a.limit)
     print(f"{h['commits']} commits ({h['first']} .. {h['last']}) replayed against {an.L.title}:\n"
@@ -194,29 +262,115 @@ def cmd_history(a):
                 print(f'      cross    {e[0]} -> {e[1]}')
 
 
+def gen_as_is(T, root_rel, skip):
+    out = ['# As-is layout, generated by `archmap derive --as-is`: every directory is its own name,',
+           '# named by its path. No layers (*), so only cycles are checked.',
+           f'@root {root_rel}', f'@skip {" ".join(skip)}',
+           '@description The tree as it is on disk: cut by directory depth, no layering.', '']
+    dirs = sorted({'/'.join(f.dir.split('/')[:i]) for f in T.files.values() if not f.test
+                   for i in range(1, min(3, len(f.dir.split('/'))) + 1) if f.dir})
+    has_top = any(not f.dir for f in T.files.values())
+    if has_top:
+        dirs = ['.'] + dirs
+    w = max(map(len, dirs or ['.'])) + 2
+    out += [f"{d:{w}} {'root' if d == '.' else '.'.join(x.lower() for x in d.split('/')):58} *" for d in dirs]
+    return '\n'.join(out) + '\n'
+
+
+def gen_bottom_up(T, root_rel, skip, bands=4, dir_depth=None):
+    rows, top, knots = A.derive_bottom_up(T, bands, dir_depth)
+    out = [f'# Bottom-up layout, generated by `archmap derive --bands {bands}`. Do not edit by hand.',
+           f'# Layers are Lakos levels of directories (0..{top}); {knots} directory cycles became one name each',
+           f'# ("knotN"). Depth 1 bands the levels into {bands} slices of similar code size.',
+           f'@root {root_rel}', f'@skip {" ".join(skip)}',
+           '@description Generated from the include graph: layers fall out of the code, names do not follow domains.', '']
+    w = max([len(r[0]) for r in rows] + [4]) + 2
+    out += [f'{d:{w}} {name:58} {lvl}' for d, name, lvl in rows]
+    if any(not f.dir for f in T.files.values()):
+        out.append(f"{'.':{w}} {'top.root.root':58} *")
+    return '\n'.join(out) + '\n'
+
+
+def gen_top_down(T, root_rel, skip):
+    """Starter for a hand-made layout: one row per top-level directory, layered by the
+    levels the code already has. Rename the 'tier' part to the tiers you intend."""
+    rows, top, knots = A.derive_bottom_up(T, 3, 1)
+    names = {0: 'base', 1: 'middle', 2: 'top'}
+    out = ['# Top-down starter, generated by `archmap init`. Edit this one by hand:',
+           '#   rename the first part of each name to the tiers you want (e.g. foundation, engine, app),',
+           '#   split a row into longer path prefixes to move subdirectories between tiers,',
+           '#   and set layers to what you intend; `archmap check` then lists what disagrees.',
+           f'@root {root_rel}', f'@skip {" ".join(skip)}',
+           '@description Top-down: tiers chosen by intent, starting from top-level directories.', '']
+    w = max([len(r[0]) for r in rows] + [4]) + 2
+    for d, name, lvl in rows:
+        tier = name.split('.')[0]
+        tier = {'base': 'base', 'mid': 'middle', 'upper': 'top', 'orphan': 'unused', 'tests': 'tests'}.get(tier, tier)
+        leaf = d.lower().replace('/', '_')
+        out.append(f"{d:{w}} {tier + '.' + leaf:40} {lvl if lvl != '*' else '*'}")
+    if any(not f.dir for f in T.files.values()):
+        out.append(f"{'.':{w}} {'top.root':40} *")
+    return '\n'.join(out) + '\n'
+
+
 def cmd_derive(a):
     L = Layout(a.map)
-    T = Tree(L.root(), L.skip())
-    if a.as_is:
-        print('# As-is layout, generated by `archmap derive --as-is`: every directory is its own name,')
-        print('# named by its path. No layers (*), so only cycles are checked.')
-        print(f'@root {L.meta.get("root", ["."])[0]}\n@skip {" ".join(L.skip())}')
-        print('@description The tree as it is on disk: cut by directory depth, no layering.\n')
-        dirs = sorted({'/'.join(f.dir.split('/')[:i]) for f in T.files.values() if not f.test
-                       for i in range(1, min(3, len(f.dir.split('/'))) + 1) if f.dir})
-        w = max(map(len, dirs)) + 2
-        for d in dirs:
-            print(f"{d:{w}} {'.'.join(x.lower() for x in d.split('/')):58} *")
-        return
-    rows, top, knots = A.derive_bottom_up(T, a.bands, a.dir_depth)
-    print(f'# Bottom-up layout, generated by `archmap derive --bands {a.bands}`. Do not edit by hand.')
-    print(f'# Layers are Lakos levels of directories (0..{top}); {knots} directory cycles became one name each')
-    print(f'# ("knotN"). Depth 1 bands the levels into {a.bands} slices of similar code size.')
-    print(f'@root {L.meta.get("root", ["."])[0]}\n@skip {" ".join(L.skip())}')
-    print('@description Generated from the include graph: layers fall out of the code, names do not follow domains.\n')
-    w = max(len(r[0]) for r in rows) + 2
-    for d, name, lvl in rows:
-        print(f'{d:{w}} {name:58} {lvl}')
+    T = Tree(L.root(), L.skip(), CONFIG.get('include-roots', []))
+    root_rel = L.meta.get('root', ['.'])[0]
+    print(gen_as_is(T, root_rel, L.skip()) if a.as_is else gen_bottom_up(T, root_rel, L.skip(), a.bands, a.dir_depth), end='')
+
+
+SKIP_GUESS = {'third_party', 'thirdparty', '3rdparty', 'external', 'externals', 'extern', 'vendor', 'deps',
+              'build', 'out', 'bin', '.git', 'node_modules', 'cmake-build-debug', 'cmake-build-release', '_deps'}
+
+
+def cmd_init(a):
+    home = os.path.abspath(a.home or '.archmap')
+    proj = os.path.dirname(home)
+    root = os.path.abspath(a.root or (os.path.join(proj, 'src') if os.path.isdir(os.path.join(proj, 'src')) else proj))
+    skip = a.skip if a.skip is not None else sorted(e for e in os.listdir(root)
+                                                    if e.lower() in SKIP_GUESS or e.lower().startswith('build'))
+    os.makedirs(os.path.join(home, 'layouts'), exist_ok=True)
+    os.makedirs(os.path.join(home, 'measurements'), exist_ok=True)
+    lay_dir = os.path.join(home, 'layouts')
+    inside = os.path.commonpath([root, lay_dir]) not in ('/', '') and not os.path.relpath(root, lay_dir).startswith('../../..')
+    root_rel = os.path.relpath(root, lay_dir).replace(os.sep, '/') if inside else root.replace(os.sep, '/')
+    inc = [d for d in ('include',) if os.path.isdir(os.path.join(root, d)) and d not in skip]
+    g = subprocess.run(['git', '-C', root, 'rev-parse', '--show-toplevel'], capture_output=True, text=True).stdout.strip()
+    pname = os.path.basename(g or proj)
+    cfg = os.path.join(home, 'config.archmap')
+    if not os.path.exists(cfg):
+        open(cfg, 'w').write(f"""# archmap project settings
+@project {pname}
+@default top-down
+# directories under the source root that #include <...> also resolves against
+@include-roots {' '.join(inc)}
+# project macros that define CMake targets: name=lib|exe|test (target name first, sources after)
+@cmake-commands
+# values for variables set outside the tree, e.g. by a superbuild: NAME=value
+@cmake-vars
+""")
+    T = Tree(root, skip, inc)
+    if not T.files:
+        sys.exit(f'no C/C++ files under {root}; pass --root')
+    for name, text in (('as-is', gen_as_is(T, root_rel, skip)), ('bottom-up', gen_bottom_up(T, root_rel, skip)),
+                       ('top-down', gen_top_down(T, root_rel, skip))):
+        f = os.path.join(home, 'layouts', name + '.archmap')
+        if os.path.exists(f) and not a.force:
+            print(f'kept {f}')
+            continue
+        open(f, 'w').write(text)
+        print(f'wrote {f}')
+    print(f'{len(T.files)} files under {root}, skipping {skip or "nothing"}.\n'
+          f'Next: edit {home}/layouts/top-down.archmap, then `archmap compare`.')
+
+
+def cmd_lab(a):
+    os.makedirs(a.out_dir, exist_ok=True)
+    shutil.copy(LAB_HTML, os.path.join(a.out_dir, 'index.html'))
+    a.out = os.path.join(a.out_dir, 'lab.json')
+    cmd_export(a)
+    print(f'open {a.out_dir}/index.html through a local server, e.g. python3 -m http.server -d {a.out_dir}')
 
 
 def cmd_weights(a):
@@ -297,12 +451,16 @@ def cmd_split(a):
 
 def cmd_measure(a):
     os.makedirs(MEASURE_DIR, exist_ok=True)
-    out = a.out or os.path.join(MEASURE_DIR, f"{time.strftime('%Y%m%d')}-{a.name}.json.gz")
-    root = Layout(DEFAULT).root()
+    name = a.name or f"{sys.platform}-{os.path.basename(os.path.abspath(a.build_dir))}"
+    out = a.out or os.path.join(MEASURE_DIR, f"{time.strftime('%Y%m%d')}-{name}.json.gz")
+    # --src: the tree the build compiled, when it is another checkout of the same code
+    root = os.path.abspath(a.src) if a.src else Layout(DEFAULT).root()
     d = capture(a.build_dir, root, out, a.note)
     n = sum(1 for t in d['tus'].values() if t['s'] is not None)
-    print(f"{out}: {len(d['tus'])} TUs with deps, {n} with seconds, {len(d['symbols'])} symbol edges "
-          f"({os.path.getsize(out) // 1024} KB)")
+    print(f"{out}: {len(d['tus'])} TUs, exact header deps {'yes' if d['exact_deps'] else 'NO (static includes used)'}, "
+          f"{n} with seconds, {len(d['symbols'])} symbol edges ({os.path.getsize(out) // 1024} KB)")
+    if not n:
+        print('no compile seconds: those come from .ninja_log, so configure with -G Ninja to get them')
 
 
 def _piece_tus(an, h, r):
@@ -336,7 +494,8 @@ def cmd_export(a):
         lay['work'] = dict((k, v) for k, v in w.items() if k != 'items')
         lay['work']['items'] = w['items'][:200]
         lay['upward'] = [[s, ln, t, an.row[s].name, an.row[t].name, test] for s, ln, t, test in an.upward()][:400]
-        h = an.history(REPO, min(2, an.L.depth))
+        h = an.history(REPO, min(2, an.L.depth)) if REPO else dict(commits=0, failing=0, crossing=0, map_edits=0,
+                                                                     first=None, last=None, rows=[], note='not a git repository')
         lay['history'] = {k: v for k, v in h.items() if k != 'rows'}
         lay['history']['rows'] = [r for r in h['rows'] if r['n_upward'] or r['unmapped'] or r['cross']][:150]
         lk = an.links(an.L.depth)
@@ -359,6 +518,8 @@ def cmd_export(a):
     for c, l in K['level'].items():
         hist[l] += sum(an.T.files[p].lines for p in K['files'][c])
     out['tree']['level_lines'] = [hist[i] for i in range(max(hist) + 1)]
+    out['project'] = CONFIG.get('project', [os.path.basename(os.path.dirname(HOME))])[0]
+    out['default_layout'] = Layout(DEFAULT).title
     # sample moves: the components the default layout most wants to move
     d = load(DEFAULT)
     w = d.work(2)
@@ -408,8 +569,8 @@ def cmd_export(a):
         for v in M.tus.values():
             ext.update(v['ext'])
         out['external_headers'] = ext.most_common(10)
-        inner = sum(len(v['inc']) for v in M.tus.values())
-        out['ext_share'] = round(100 * sum(ext.values()) / (sum(ext.values()) + inner))
+        inner = sum(len(v['inc'] or ()) for v in M.tus.values())
+        out['ext_share'] = round(100 * sum(ext.values()) / (sum(ext.values()) + inner)) if ext else None
     lays = layouts()
     hdrs, libs = X.biggest(lays[0], 6)
     exp = dict(headers=[], libraries=[])
@@ -432,13 +593,16 @@ def cmd_export(a):
 
 
 def main():
+    if hasattr(__import__('signal'), 'SIGPIPE'):  # quiet exit when piped into head
+        __import__('signal').signal(__import__('signal').SIGPIPE, __import__('signal').SIG_DFL)
     p = argparse.ArgumentParser(prog='archmap', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest='cmd', required=True)
     def sp(name, f, **kw):
         s = sub.add_parser(name, **kw)
         s.set_defaults(f=f)
-        s.add_argument('--map', default=DEFAULT)
+        s.add_argument('--map', help='layout file or name (default: config @default)')
         s.add_argument('--depth', type=int, default=2)
+        s.add_argument('--home', default=argparse.SUPPRESS, help=argparse.SUPPRESS)
         return s
     sp('check', cmd_check).add_argument('--strict', action='store_true')
     sp('compare', cmd_compare).add_argument('maps', nargs='*')
@@ -453,12 +617,28 @@ def main():
     s = sp('blast', cmd_blast); s.add_argument('what')
     s = sp('split', cmd_split); s.add_argument('what'); s.add_argument('-k', type=int, default=3)
     s = sp('measure', cmd_measure); s.add_argument('build_dir'); s.add_argument('out', nargs='?')
-    s.add_argument('--name', default='linux-gcc-headless'); s.add_argument('--note', default='')
+    s.add_argument('--name', help='label for this configuration, e.g. linux-gcc-release (default: <platform>-<build dir name>)'); s.add_argument('--note', default='')
+    s.add_argument('--src', help='source root the build compiled, if not the layouts\' root (e.g. another checkout)')
     s = sp('export', cmd_export); s.add_argument('out'); s.add_argument('--build')
+    s = sp('lab', cmd_lab); s.add_argument('out_dir')
+    s = sub.add_parser('init'); s.set_defaults(f=cmd_init)
+    s.add_argument('--home', default=argparse.SUPPRESS, help='where to create it (default: ./.archmap)')
+    s.add_argument('--root', help='source root (default: src/ if present, else the project root)')
+    s.add_argument('--skip', nargs='*', help='top-level directories to ignore (default: guessed)')
+    s.add_argument('--force', action='store_true', help='overwrite existing layouts')
+    p.add_argument('--home', help='project state directory (default: nearest .archmap/)')
     p.add_argument('--no-measure', action='store_true', help='ignore captured build measurements')
     a = p.parse_args()
     global USE_MEASURE
     USE_MEASURE = not a.no_measure
+    if a.f is cmd_init:
+        return cmd_init(a) or 0
+    home = find_home(a.home)
+    if not home:
+        sys.exit('no .archmap/ found here or above; run `archmap init` in the project root, or pass --home')
+    configure(home)
+    if hasattr(a, 'map'):
+        a.map = resolve_map(a.map)
     return a.f(a) or 0
 
 

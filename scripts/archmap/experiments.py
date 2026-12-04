@@ -123,9 +123,9 @@ def spread(an, tus, depths=None):
     return out
 
 
-DECL = re.compile(r'^\s*(?:template\s*<[^;{]*>\s*)?(?:class|struct|enum(?:\s+class)?|union)\s+(?:SCISHARE\s+|\w+_SHARE\s+|[A-Z_]+\s+)?([A-Za-z_]\w*)\s*(?:final\s*)?[:{]', re.M)
+DECL = re.compile(r'^\s*(?:template\s*<[^;{]*>\s*)?(?:class|struct|enum(?:\s+class)?|union)\s+(?:[A-Z][A-Z0-9_]*\s+)?([A-Za-z_]\w*)\s*(?:final\s*)?[:{]', re.M)
 ALIAS = re.compile(r'^\s*(?:typedef\s[^;]*?\b([A-Za-z_]\w*)\s*;|using\s+([A-Za-z_]\w*)\s*=)', re.M)
-FUNC = re.compile(r'^\s*(?:SCISHARE\s+|[A-Z_]+SHARE\s+)?(?:inline\s+|static\s+|extern\s+)*[\w:<>,\s\*&]+?\s([A-Za-z_]\w*)\s*\([^;{]*\)\s*(?:const\s*)?[;{]', re.M)
+FUNC = re.compile(r'^\s*(?:[A-Z][A-Z0-9_]*(?:SHARE|EXPORT|API)\s+)?(?:inline\s+|static\s+|extern\s+)*[\w:<>,\s\*&]+?\s([A-Za-z_]\w*)\s*\([^;{]*\)\s*(?:const\s*)?[;{]', re.M)
 
 
 def declared_names(text):
@@ -219,7 +219,7 @@ def split_library(an, target, depth=2):
     srcs = sorted(s for s in t.sources if s in an.T.files)
     base = t.dir
     piece = {}
-    sub = {s: '/'.join(os.path.relpath(os.path.dirname(s), base).split('/')[:1]) for s in srcs}
+    sub = {s: os.path.relpath(os.path.dirname(s) or '.', base or '.').split('/')[0] for s in srcs}
     if len(set(sub.values())) > 1:
         piece = {s: sub[s] if sub[s] != '.' else '(top)' for s in srcs}
         how = 'subdirectories'

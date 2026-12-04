@@ -58,7 +58,7 @@ class Analysis:
     def tu_closure(self, p):
         """Headers a TU really reads: the compiler's own deps when measured, else the
         static include walk (which also follows includes behind #ifdef)."""
-        if self.M and p in self.M.tus:
+        if self.M and p in self.M.tus and self.M.tus[p]['inc'] is not None:
             return frozenset(h for h in self.M.tus[p]['inc'] if h in self.T.files)
         return self.T.closure(p)
 
@@ -486,7 +486,7 @@ def derive_bottom_up(tree, bands=4, dir_depth=None):
         band = names[cuts[lvl[d]]] if d in touched else 'orphan'
         rows.append((d, f'{band}.{top_dir}.{leaf}', lvl[d]))
     # directories holding only tests still need a row so their tests are mapped
-    test_only = sorted({prod_dir(f.dir) for f in tree.files.values() if f.test} - set(dirs))
+    test_only = sorted({key(prod_dir(f.dir)) for f in tree.files.values() if f.test} - set(dirs) - {''})
     for d in test_only:
         rows.append((d, f"tests.{d.split('/')[0].lower()}.{re.sub(r'[^a-z0-9]+', '_', d.lower())}", '*'))
     return rows, top, len(knots)

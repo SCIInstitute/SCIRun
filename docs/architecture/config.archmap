@@ -1,0 +1,7 @@
+# archmap settings for SCIRun (see README.md)
+@project SCIRun
+@default three-tier
+@include-roots
+# SCIRun's own target macros: target name first, sources after
+@cmake-commands SCIRUN_ADD_LIBRARY=lib SCIRUN_ADD_UNIT_TEST=test
+@cmake-vars
