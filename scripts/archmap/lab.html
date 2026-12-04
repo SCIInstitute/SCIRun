@@ -8,7 +8,7 @@
 /* An engineering lab notebook: every number comes from lab.json, measured from the real tree.
    IDEA a transit map of the codebase: layers are levels, layouts are alternative route plans, red is a cycle
    PICTURE the unit graph for the chosen layout and depth as layers, a matrix or a focus view, edges weighed by a chosen scheme
-   COLOUR white, blue foundation/base, green engine/mid, amber app/top, red for cycles and violations; night #0e1116
+   COLOR white, blue foundation/base, green engine/mid, amber app/top, red for cycles and violations; night #0e1116
    TYPE Figtree 800 + Figtree, JetBrains Mono for paths and commands
    LAYOUT finding + figures, sticky controls, graph full width, then one band per question with its answer first */
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#0e1116,#eef1f5);--mut:light-dark(#596273,#9aa3b2);--line:light-dark(#e3e6eb,#262c36);--panel:light-dark(#f4f6f9,#161b23);--c0:#0a5cff;--c1:#00a05a;--c2:#e09a00;--c3:#8f4fd6;--c4:#5b6472;--red:#e6261f}
@@ -462,7 +462,7 @@ function splitSec(){
   const Ls=Object.keys(h.layouts);
   $('spT').tHead.innerHTML=`<tr><th>Layout</th><th class="n">Depth</th><th class="n">Units today</th><th>Units per piece</th><th class="n">Layers today</th></tr>`;
   $('spT').tBodies[0].innerHTML=Ls.flatMap(L=>h.layouts[L].before.map((d,i)=>`<tr class="${L===lay().title&&d.depth===depth?'on':''}"><td>${esc(L)}</td><td class="n">${d.depth}</td><td class="n">${d.units} of ${d.of}</td><td>${h.layouts[L].pieces.map(p=>p[i].units).join(' / ')}</td><td class="n">${d.layers||'–'}</td></tr>`)).join('');
-  $('spNote').textContent=`Usage is lexical: an includer uses a name if the word appears in it. Pieces are merged to minimise expected rebuilds, assuming any name is equally likely to change. Units are counted at each layout's own cut, so the same edit touches 3 units in one plan and 30 in another: the blast radius you see depends on the boundaries you draw.`;
+  $('spNote').textContent=`Usage is lexical: an includer uses a name if the word appears in it. Pieces are merged to minimize expected rebuilds, assuming any name is equally likely to change. Units are counted at each layout's own cut, so the same edit touches 3 units in one plan and 30 in another: the blast radius you see depends on the boundaries you draw.`;
   const lib=D.experiments.libraries[+$('lbsel').value||0],l0=lib[lay().title]||Object.values(lib)[0];
   $('lbT').tHead.innerHTML=`<tr><th>Piece</th><th class="n">Files</th><th class="n">Lines</th><th class="n">Outside includers</th><th class="n">TUs rebuilt</th><th class="n">Units reached</th></tr>`;
   $('lbT').tBodies[0].innerHTML=`<tr><td data-l="Piece"><b>Whole library today</b></td><td class="n" data-l="Files">${l0.files}</td><td class="n" data-l="Lines">–</td><td class="n" data-l="Outside">–</td><td class="n" data-l="TUs">${l0.whole.tus}</td><td class="n" data-l="Units">${l0.whole.by_depth[0].units}</td></tr>`+
@@ -490,7 +490,7 @@ function stats(){
 function header(){
   const t=D.tree,def=DEF(),h=def.history,kn=knot(),P=D.project;
   document.title=P+' architecture lab';$('pname').textContent=P;
-  $('h1').textContent=kn?`${P}: ${t.components.toLocaleString()} file components, and the work centres on one knot of ${kn.k.length} units`:`${P}: ${t.components.toLocaleString()} file components, already cycle-free between directories`;
+  $('h1').textContent=kn?`${P}: ${t.components.toLocaleString()} file components, and the work centers on one knot of ${kn.k.length} units`:`${P}: ${t.components.toLocaleString()} file components, already cycle-free between directories`;
   $('figs').innerHTML=[[t.components.toLocaleString(),`file components on ${t.comp_levels} Lakos levels`,'var(--c0)'],
     kn?[String(kn.k.length),`units in the largest knot (${kn.l.title}, depth ${kn.c.depth})`,'var(--red)']:['0','cycles between units at any depth','var(--c1)'],
     h.commits?[`${h.failing} of ${h.commits}`,`commits since ${h.first} would have failed the ${def.title} check`,'var(--c1)']:[String(def.rows.length),`rows in the ${def.title} map`,'var(--c1)'],
@@ -541,7 +541,7 @@ function size(){
   if(pick){const tiers=pick.l.cuts[Math.min(1,pick.l.depth)].nodes.length,avg=Math.round(t.lines/pick.s.units);
     $('sizeH').textContent=`About ${pick.s.units} components in ${tiers} top-level units; for layers, bands of the ${t.comp_levels} levels the code already has`;
     $('sizeP').textContent=`Depth ${pick.c.depth} of ${pick.l.title} (${pick.s.units} units, about ${fmt(avg)} lines each) is ${pick.s.cycles?`the cut with the least code in a cycle (${pick.s.cycle_pct}%): break that knot before cutting finer`:pick===free[0]?'the finest cut that is cycle-free as it stands':'the finest cut that becomes cycle-free with a handful of fixes'}. Size is rarely the limit; knots are. Layers should follow the levels the code already has: the bottom-up bands put cuts where the code thins out, so they are the natural layer boundaries inside each top-level unit.`}
-  $('lvNote').textContent=`Lines of code at each Lakos level of the ${num(t.components)} file components (a header and its source), level 0 at left. Colours mark four bands, each holding a similar amount of code.`;
+  $('lvNote').textContent=`Lines of code at each Lakos level of the ${num(t.components)} file components (a header and its source), level 0 at left. Colors mark four bands, each holding a similar amount of code.`;
   const lvl=t.level_lines,max=Math.max(...lvl),tot=lvl.reduce((a,b)=>a+b,0);let acc=0;
   $('lv').innerHTML=lvl.map((v,i)=>{const band=Math.min(3,Math.floor(4*acc/tot));acc+=v;return `<div title="level ${i}: ${num(v)} lines" style="height:${(100*v/max).toFixed(1)}%;--c:${COL[band]}"></div>`}).join('');
   $('sccs').tBodies[0].innerHTML=t.comp_sccs.slice(0,10).map(([n,c])=>{const dir=c[0].split('/').slice(0,-1).join('/');
@@ -609,7 +609,7 @@ function links(){
   const S=D.links.summary,tot=Object.values(S).reduce((a,b)=>a+b,0),mx=Math.max(...Object.values(S));
   const agree=(S['declared + included']||0)+(S['declared, header-only use']||0);
   $('linkH').textContent=`Yes, and they disagree on ${tot-agree} of ${tot} target pairs`;
-  $('linkAns').textContent=`Include edges are compile-time and come from the source. Declared links come from each TARGET_LINK_LIBRARIES. Only ${agree} of ${tot} target pairs agree. ${S['undeclared, linked transitively']||0} pairs compile against a target they never name and link only because a neighbour pulls it in. That breaks the moment a repo split or a static link reorders things. ${S['undeclared, unresolved']||0} have no declared path at all and work only because the final executable links everything. ${S['declared, unused']||0} declared links have no include and no symbol behind them in the built code, so they can go. ${S['undeclared, used via other headers']||0} pairs are the reverse: no include and no declared link, yet the objects use the other target's symbols, through inline code in a third target's headers. Those are invisible to an include checker and only nm finds them.`+(D.measurement?' Symbols come from nm on every object file of the measured build; targets that build did not compile have no symbol data.':'');
+  $('linkAns').textContent=`Include edges are compile-time and come from the source. Declared links come from each TARGET_LINK_LIBRARIES. Only ${agree} of ${tot} target pairs agree. ${S['undeclared, linked transitively']||0} pairs compile against a target they never name and link only because a neighbor pulls it in. That breaks the moment a repo split or a static link reorders things. ${S['undeclared, unresolved']||0} have no declared path at all and work only because the final executable links everything. ${S['declared, unused']||0} declared links have no include and no symbol behind them in the built code, so they can go. ${S['undeclared, used via other headers']||0} pairs are the reverse: no include and no declared link, yet the objects use the other target's symbols, through inline code in a third target's headers. Those are invisible to an include checker and only nm finds them.`+(D.measurement?' Symbols come from nm on every object file of the measured build; targets that build did not compile have no symbol data.':'');
   $('lk').innerHTML=CATS.filter(c=>S[c[0]]).map(([k,t,col])=>`<div class="hb" style="grid-template-columns:minmax(0,15em) minmax(0,1fr) 4em"><span>${esc(t)}</span><div><div class="t" style="background:${col};width:${(100*S[k]/mx).toFixed(1)}%"></div></div><span class="v">${S[k]}</span></div>`).join('');
   $('lsel').innerHTML=CATS.filter(c=>S[c[0]]).map(([k])=>`<option ${k==='declared, unused'?'selected':''}>${esc(k)}</option>`).join('');
   $('symcol').style.display=D.measurement?'':'none';
