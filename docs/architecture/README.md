@@ -53,8 +53,15 @@ seconds come only from `.ninja_log`, so configure with `-G Ninja` to get them.
 the main one while running from a worktree). A capture that matches no
 sources is refused rather than written.
 
-The committed capture is Linux, gcc 13, Release, headless (no Qt, Python or
-Tetgen), so `Interface/` has static numbers only until a GUI build is captured.
+Committed captures (the newest is used; `--home` with a copy holding one picks another):
+
+| Capture | Build |
+| --- | --- |
+| `20261204-mac-clang-qt-release` | macOS arm64, Apple clang 17, Qt 6.10.2, Python, Tetgen, Release, Ninja |
+| `20261203-linux-gcc13-headless-release` | Linux CI, gcc 13, Release, headless: `Interface/` has no data |
+
+Neither covers files generated into the build tree (Qt moc, the module
+factories), so rebuild counts from factory-wide headers run slightly low.
 
 Caveats: header splits judge usage lexically (a name used = the word appears);
 work estimates judge each edge alone; static include resolution follows
