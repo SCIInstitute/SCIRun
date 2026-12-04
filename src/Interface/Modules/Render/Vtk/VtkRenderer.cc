@@ -26,7 +26,6 @@
 */
 
 #include "VtkRenderer.h"
-#include <Core/Datatypes/VTK/VtkIncludes.h>
 #include <Core/GeometryPrimitives/BBox.h>
 #include <Graphics/Widgets/Widget.h>
 #include <iostream>
@@ -188,6 +187,14 @@ void VtkRenderer::updateGeometries(const std::vector<VtkGeometryObjectHandle>& g
     renderer_->ResetCamera();
     first_update_ = false;
   }
+
+  double bounds[6];
+  renderer_->ComputeVisiblePropBounds(bounds);
+  double diag = std::sqrt(
+      std::pow(bounds[1] - bounds[0], 2) +
+      std::pow(bounds[3] - bounds[2], 2) +
+      std::pow(bounds[5] - bounds[4], 2));
+  cameraController_.setMinZoomDistance(static_cast<float>(diag * 0.01));
 }
 
 void VtkRenderer::updateClippingPlanes(const std::vector<Core::Datatypes::ClippingPlane>& planes)
@@ -825,9 +832,29 @@ void VtkRenderer::onCameraModified()
   overlayManager_->cameraChanged(camera);
 }
 
+namespace
+{
+    bool geometryIsText(const VtkGeometryObjectHandle& geo)
+    {
+      return
+          geo->type == GeometryType::TEXT_LABELS ||
+          geo->type == GeometryType::NODE_LABELS ||
+          geo->type == GeometryType::EDGE_LABELS ||
+          geo->type == GeometryType::FACE_LABELS ||
+          geo->type == GeometryType::CELL_LABELS;
+    }
+}
+
 void VtkRenderer::addGeometry(const VtkGeometryObjectHandle& geo)
 {
   if (!geo) return;
+
+  //text only
+  if (geometryIsText(geo))
+  {
+    renderTextLabels(geo);
+    return;
+  }
 
   auto poly = vtkPolyData::SafeDownCast(geo->dataObject);
 
@@ -1056,7 +1083,7 @@ void VtkRenderer::renderCylinders(vtkPolyData* poly, const VtkGeometryObjectHand
   auto tube = vtkSmartPointer<vtkTubeFilter>::New();
   tube->SetInputData(poly);
   tube->SetRadius(geo->radius);
-  tube->SetNumberOfSides(20);
+  tube->SetNumberOfSides(geo->resolution);
   tube->CappingOn();
   tube->Update();
 
@@ -1104,7 +1131,7 @@ void VtkRenderer::renderStreamlines(vtkPolyData* poly, const VtkGeometryObjectHa
   auto tube = vtkSmartPointer<vtkTubeFilter>::New();
   tube->SetInputData(poly);
   tube->SetRadius(geo->radius);
-  tube->SetNumberOfSides(16);
+  tube->SetNumberOfSides(geo->resolution);
   tube->CappingOff();
   tube->Update();
 
@@ -1145,8 +1172,8 @@ void VtkRenderer::renderSpheres(vtkPolyData* poly, const VtkGeometryObjectHandle
 
   auto sphere = vtkSmartPointer<vtkSphereSource>::New();
   sphere->SetRadius(geo->radius);
-  sphere->SetThetaResolution(16);
-  sphere->SetPhiResolution(16);
+  sphere->SetThetaResolution(geo->resolution);
+  sphere->SetPhiResolution(geo->resolution);
 
   double range[2];
   poly->GetScalarRange(range);
@@ -1182,6 +1209,168 @@ void VtkRenderer::renderSpheres(vtkPolyData* poly, const VtkGeometryObjectHandle
     actorWidgets_[actor] = geo->widget;
     actorWidgetGroups_[actor] = geo->widgetGroupId;
   }
+}
+
+namespace {
+
+void sampleColorMap(const VtkGeometryObject::TransferFunc& tfn, double scalar, double& r, double& g, double& b)
+{
+  const auto numColors = tfn.colors.size() / 3;
+
+  if (numColors == 0)
+  {
+    r = g = b = 1.0;
+    return;
+  }
+
+  if (numColors == 1)
+  {
+    r = tfn.colors[0];
+    g = tfn.colors[1];
+    b = tfn.colors[2];
+    return;
+  }
+
+  const double minValue = tfn.range[0];
+  const double maxValue = tfn.range[1];
+
+  double t = 0.0;
+
+  if (maxValue > minValue)
+  {
+    t = (scalar - minValue) / (maxValue - minValue);
+  }
+
+  t = std::clamp(t, 0.0, 1.0);
+
+  const double pos = t * (numColors - 1);
+
+  const int i0 = static_cast<int>(std::floor(pos));
+  const int i1 = std::min(i0 + 1, static_cast<int>(numColors - 1));
+
+  const double frac = pos - i0;
+
+  const int c0 = i0 * 3;
+  const int c1 = i1 * 3;
+
+  r = tfn.colors[c0] * (1.0 - frac) + tfn.colors[c1] * frac;
+  g = tfn.colors[c0 + 1] * (1.0 - frac) + tfn.colors[c1 + 1] * frac;
+  b = tfn.colors[c0 + 2] * (1.0 - frac) + tfn.colors[c1 + 2] * frac;
+}
+
+}
+
+void VtkRenderer::renderTextLabels(const VtkGeometryObjectHandle& geo)
+{
+    if (geo->tfn.fromColorMap)
+    {
+      renderTextAsActors(geo);
+    }
+    else
+    {
+      renderTextAsHierarchy(geo);
+    }
+}
+
+void VtkRenderer::renderTextAsActors(const Core::Datatypes::VtkGeometryObjectHandle& geo)
+{
+  for (const auto& label : geo->textLabels)
+  {
+    // evaluate against clipping planes
+    double p[3] = {label.position.x(), label.position.y(), label.position.z()};
+    bool visible = true;
+
+    for (auto& plane : vtkClippingPlanes_)
+    {
+      if (plane->EvaluateFunction(p) < 0.0)
+      {
+        visible = false;
+        break;
+      }
+    }
+
+    if (!visible)
+        continue;
+
+    auto actor = vtkSmartPointer<vtkBillboardTextActor3D>::New();
+
+    actor->SetInput(label.text.c_str());
+
+    actor->SetPosition(label.position.x(), label.position.y(), label.position.z());
+
+    auto prop = actor->GetTextProperty();
+
+    prop->SetFontSize(static_cast<int>(geo->textStyle.size));
+
+    double scalar = label.scalar;
+
+    double r, g, b;
+    sampleColorMap(geo->tfn, scalar, r, g, b);
+
+    prop->SetColor(r, g, b);
+
+    renderer_->AddActor(actor);
+  }
+}
+
+void VtkRenderer::renderTextAsHierarchy(const Core::Datatypes::VtkGeometryObjectHandle& geo)
+{
+  auto points = vtkSmartPointer<vtkPoints>::New();
+
+  auto labels = vtkSmartPointer<vtkStringArray>::New();
+  labels->SetName("labels");
+
+  for (const auto& label : geo->textLabels)
+  {
+    //evaluate against clipping planes
+    double p[3] = {label.position.x(), label.position.y(), label.position.z()};
+    bool visible = true;
+
+    for (auto& plane : vtkClippingPlanes_)
+    {
+      if (plane->EvaluateFunction(p) < 0.0)
+      {
+        visible = false;
+        break;
+      }
+    }
+
+    if (visible)
+    {
+      points->InsertNextPoint(label.position.x(), label.position.y(), label.position.z());
+      labels->InsertNextValue(label.text);
+    }
+  }
+
+  auto polyData = vtkSmartPointer<vtkPolyData>::New();
+  polyData->SetPoints(points);
+  polyData->GetPointData()->AddArray(labels);
+
+  auto hierarchy = vtkSmartPointer<vtkPointSetToLabelHierarchy>::New();
+
+  hierarchy->SetInputData(polyData);
+  hierarchy->SetLabelArrayName("labels");
+
+  auto textProp = vtkSmartPointer<vtkTextProperty>::New();
+
+  textProp->SetFontSize(static_cast<int>(geo->textStyle.size));
+
+  textProp->SetColor(
+      geo->textStyle.color[0],
+      geo->textStyle.color[1],
+      geo->textStyle.color[2]);
+
+  hierarchy->SetTextProperty(textProp);
+
+  auto mapper = vtkSmartPointer<vtkLabelPlacementMapper>::New();
+
+  mapper->SetInputConnection(hierarchy->GetOutputPort());
+
+  auto actor = vtkSmartPointer<vtkActor2D>::New();
+
+  actor->SetMapper(mapper);
+
+  renderer_->AddActor(actor);
 }
 
 void VtkRenderer::applyMaterial(vtkActor* actor, const VtkGeometryObject::Material& mat)

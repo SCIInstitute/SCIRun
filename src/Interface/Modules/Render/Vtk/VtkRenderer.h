@@ -161,6 +161,10 @@ public:
   void renderSpheres(vtkPolyData* poly, const Core::Datatypes::VtkGeometryObjectHandle& geo);
   void renderCylinders(vtkPolyData* poly, const Core::Datatypes::VtkGeometryObjectHandle& geo);
   void renderStreamlines(vtkPolyData* poly, const Core::Datatypes::VtkGeometryObjectHandle& geo);
+  // Text renderer
+  void renderTextLabels(const Core::Datatypes::VtkGeometryObjectHandle& geo);
+  void renderTextAsActors(const Core::Datatypes::VtkGeometryObjectHandle& geo);
+  void renderTextAsHierarchy(const Core::Datatypes::VtkGeometryObjectHandle& geo);
 
   //----------------------------------------
   // Materials / transfer functions

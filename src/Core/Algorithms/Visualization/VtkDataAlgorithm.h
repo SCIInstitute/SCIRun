@@ -44,13 +44,29 @@ namespace SCIRun
         ALGORITHM_PARAMETER_DECL(DefaultColorG);
         ALGORITHM_PARAMETER_DECL(DefaultColorB);
         ALGORITHM_PARAMETER_DECL(DefaultColorA);
-        ALGORITHM_PARAMETER_DECL(Radius);
+        ALGORITHM_PARAMETER_DECL(NodeRadius);
+        ALGORITHM_PARAMETER_DECL(NodeResolution);
+        ALGORITHM_PARAMETER_DECL(EdgeRadius);
+        ALGORITHM_PARAMETER_DECL(EdgeResolution);
         ALGORITHM_PARAMETER_DECL(UseNormals);
         ALGORITHM_PARAMETER_DECL(ShowNodes);
         ALGORITHM_PARAMETER_DECL(ShowEdges);
         ALGORITHM_PARAMETER_DECL(ShowFaces);
         ALGORITHM_PARAMETER_DECL(ShowAllFaces);
         ALGORITHM_PARAMETER_DECL(ShowVolume);
+        ALGORITHM_PARAMETER_DECL(ShowDataValues);
+        ALGORITHM_PARAMETER_DECL(ShowNodeIndices);
+        ALGORITHM_PARAMETER_DECL(ShowEdgeIndices);
+        ALGORITHM_PARAMETER_DECL(ShowFaceIndices);
+        ALGORITHM_PARAMETER_DECL(ShowCellIndices);
+        ALGORITHM_PARAMETER_DECL(ShowCoordinates);
+        ALGORITHM_PARAMETER_DECL(NodesColoring);
+        ALGORITHM_PARAMETER_DECL(EdgesColoring);
+        ALGORITHM_PARAMETER_DECL(FacesColoring);
+        ALGORITHM_PARAMETER_DECL(VolumeColoring);
+        ALGORITHM_PARAMETER_DECL(TextColoring);
+        ALGORITHM_PARAMETER_DECL(TextColor);
+        ALGORITHM_PARAMETER_DECL(TextSize);
         ALGORITHM_PARAMETER_DECL(ModuleID);
       }
 
