@@ -77,6 +77,8 @@ ShowFieldVtkDialog::ShowFieldVtkDialog(const std::string& name, ModuleStateHandl
   addSpinBoxManager(textSizeSpinBox_, TextSize);
 
   connect(textColorPushButton_, &QPushButton::clicked, this, &ShowFieldVtkDialog::assignDefaultTextColor);
+  connect(showDataValuesCheckBox_, &QCheckBox::toggled, textColoringRadioButton_, &QWidget::setEnabled);
+  connect(showDataValuesCheckBox_, &QCheckBox::toggled, colormapLookupTextRadioButton_, &QWidget::setEnabled);
 }
 
 void ShowFieldVtkDialog::pullSpecial()
@@ -88,6 +90,8 @@ void ShowFieldVtkDialog::pullSpecial()
       "QLabel{ background: rgb(" + QString::number(defaultTextColor_.red()) + "," + QString::number(defaultTextColor_.green()) + "," + QString::number(defaultTextColor_.blue()) + "); }";
   textColorLabel_->setStyleSheet(styleSheet);
 
+  textColoringRadioButton_->setEnabled(state_->getValue(ShowDataValues).toBool());
+  colormapLookupTextRadioButton_->setEnabled(state_->getValue(ShowDataValues).toBool());
   //nodesTab_->setEnabled(state_->getValue(Parameters::NodesAvailable).toBool());
   //displayOptionsTabs_->setTabText(0, nodesTab_->isEnabled() ? "Nodes" : "NO NODES");
   //edgesTab_->setEnabled(state_->getValue(Parameters::EdgesAvailable).toBool());
