@@ -1216,23 +1216,28 @@ std::array<double, 2> VtkGeometryBuilder::addCellLabels(
     Core::Datatypes::VtkGeometryObjectHandle obj,
     FieldHandle field) const
 {
-  auto facade = field->mesh()->getFacade();
+  auto vmesh = field->vmesh();
   auto vfield = field->vfield();
 
   double minValue = std::numeric_limits<double>::max();
   double maxValue = std::numeric_limits<double>::lowest();
 
-  for (const auto& elem : facade->cells())
+  VMesh::Elem::size_type numElems;
+  vmesh->size(numElems);
+
+  for (VMesh::Elem::index_type i = 0; i < numElems; ++i)
   {
     double value = 0.0;
-    vfield->get_value(value, elem.index());
+    vfield->get_value(value, i);
 
     minValue = std::min(minValue, value);
     maxValue = std::max(maxValue, value);
 
-    Point center = elem.center();
+    Point center;
+    vmesh->get_center(center, i);
 
-    obj->textLabels.push_back({center, std::to_string(value), value});
+    obj->textLabels.push_back(
+        {center, std::to_string(value), value});
   }
 
   return {minValue, maxValue};
