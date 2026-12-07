@@ -181,6 +181,8 @@ public:
   //clipping planes
   void rebuildClippingPlanes();
   void applyClippingPlanesToScene();
+  void applyClippingPlanesToTextActors();
+  void applyClippingPlanesToTextHierarchy();
 
   template <class MapperT>
   void applyCurrentClippingPlanes(MapperT* mapper)
@@ -199,6 +201,17 @@ public:
   vtkSmartPointer<vtkRenderWindow> renderWindow_;
   std::vector<vtkSmartPointer<vtkActor>> actors_;
   vtkSmartPointer<vtkWindowToImageFilter> w2i_;
+  bool textAsActors_{true};
+  std::vector<vtkSmartPointer<vtkBillboardTextActor3D>> textActors_;
+  struct TextHierarchyInfo
+  {
+    vtkSmartPointer<vtkPoints> points;
+    vtkSmartPointer<vtkStringArray> labels;
+    vtkSmartPointer<vtkPolyData> polyData;
+
+    std::vector<Core::Datatypes::VtkGeometryObject::TextLabel> sourceLabels;
+  };
+  TextHierarchyInfo textHierarchies_;
 
   VtkCameraController cameraController_;
 

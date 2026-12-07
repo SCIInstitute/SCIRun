@@ -28,12 +28,12 @@
 #include "VtkRenderer.h"
 #include <Core/GeometryPrimitives/BBox.h>
 #include <Graphics/Widgets/Widget.h>
+#include <glm/gtc/quaternion.hpp>
+#include <glm/gtx/matrix_decompose.hpp>
 #include <iostream>
 #include "VtkOrientationOverlay.h"
-#include "VtkScaleBarOverlay.h"
 #include "VtkOverlay.h"
-#include <glm/gtx/matrix_decompose.hpp>
-#include <glm/gtc/quaternion.hpp>
+#include "VtkScaleBarOverlay.h"
 
 using namespace SCIRun;
 using namespace Render;
@@ -49,7 +49,7 @@ VtkRenderer::VtkRenderer()
 
 VtkRenderer::~VtkRenderer() {}
 
-    // Rendering-----------------------------------------------------------------------------------------
+// Rendering-----------------------------------------------------------------------------------------
 void VtkRenderer::renderFrame()
 {
   if (!initialized_) return;
@@ -94,9 +94,9 @@ void VtkRenderer::renderFrame()
 
   int* size = renderWindow_->GetSize();
 
-  //std::cout << "VTK size " << size[0] << " x " << size[1] << std::endl;
+  // std::cout << "VTK size " << size[0] << " x " << size[1] << std::endl;
 
-  //std::cout << "Qt DPR " << devicePixelRatio_ << std::endl;
+  // std::cout << "Qt DPR " << devicePixelRatio_ << std::endl;
 }
 
 // Interaction---------------------------------------------------------------------------------------
@@ -169,6 +169,7 @@ void VtkRenderer::updateGeometries(const std::vector<VtkGeometryObjectHandle>& g
 
   renderer_->RemoveAllViewProps();
   actors_.clear();
+  textActors_.clear();
 
   surfaceMappers_.clear();
   volumeMappers_.clear();
@@ -190,10 +191,7 @@ void VtkRenderer::updateGeometries(const std::vector<VtkGeometryObjectHandle>& g
 
   double bounds[6];
   renderer_->ComputeVisiblePropBounds(bounds);
-  double diag = std::sqrt(
-      std::pow(bounds[1] - bounds[0], 2) +
-      std::pow(bounds[3] - bounds[2], 2) +
-      std::pow(bounds[5] - bounds[4], 2));
+  double diag = std::sqrt(std::pow(bounds[1] - bounds[0], 2) + std::pow(bounds[3] - bounds[2], 2) + std::pow(bounds[5] - bounds[4], 2));
   cameraController_.setMinZoomDistance(static_cast<float>(diag * 0.01));
 }
 
@@ -404,10 +402,7 @@ glm::mat4 VtkRenderer::getWorldToProjection() const
   return glmResult;
 }
 
-glm::vec3 VtkRenderer::computeWorldPosition(
-    int x, int y,
-    const glm::vec3& planePoint,
-    const glm::vec3& planeNormal) const
+glm::vec3 VtkRenderer::computeWorldPosition(int x, int y, const glm::vec3& planePoint, const glm::vec3& planeNormal) const
 {
   if (!renderer_) return planePoint;
 
@@ -452,24 +447,13 @@ glm::vec3 VtkRenderer::computeWorldPosition(
   return nearPt + t * rayDir;
 }
 
-void VtkRenderer::doInitialWidgetUpdate(
-    [[maybe_unused]] Graphics::Datatypes::WidgetHandle widget,
-    [[maybe_unused]] int x,
-    [[maybe_unused]] int y)
-{
-}
+void VtkRenderer::doInitialWidgetUpdate([[maybe_unused]] Graphics::Datatypes::WidgetHandle widget, [[maybe_unused]] int x, [[maybe_unused]] int y) {}
 
-void VtkRenderer::removeAllGeomObjects()
-{
-}
+void VtkRenderer::removeAllGeomObjects() {}
 
-void VtkRenderer::setWidgetInteractionMode(
-    [[maybe_unused]] MouseButton button)
-{
-}
+void VtkRenderer::setWidgetInteractionMode([[maybe_unused]] MouseButton button) {}
 
-Graphics::Datatypes::WidgetHandle VtkRenderer::select(int x, int y,
-    [[maybe_unused]] const Graphics::Datatypes::WidgetList& widgets)
+Graphics::Datatypes::WidgetHandle VtkRenderer::select(int x, int y, [[maybe_unused]] const Graphics::Datatypes::WidgetList& widgets)
 {
   if (!initialized_) return nullptr;
 
@@ -558,10 +542,7 @@ VtkInteractionContext VtkRenderer::getInteractionContext() const
   return ctx;
 }
 
-void VtkRenderer::beginWidgetInteraction(
-    Graphics::Datatypes::WidgetHandle widget,
-    MouseButton button,
-    int x, int y)
+void VtkRenderer::beginWidgetInteraction(Graphics::Datatypes::WidgetHandle widget, MouseButton button, int x, int y)
 {
   if (!widgetUpdater_) return;
 
@@ -644,48 +625,48 @@ void VtkRenderer::applyWidgetPreviewTransform(const glm::mat4& mat)
   }
 }
 
-//void VtkRenderer::applyWidgetPreviewTransform(const glm::mat4& mat)
+// void VtkRenderer::applyWidgetPreviewTransform(const glm::mat4& mat)
 //{
-//  glm::vec3 scale;
-//  glm::quat rotation;
-//  glm::vec3 translation;
-//  glm::vec3 skew;
-//  glm::vec4 perspective;
+//   glm::vec3 scale;
+//   glm::quat rotation;
+//   glm::vec3 translation;
+//   glm::vec3 skew;
+//   glm::vec4 perspective;
 //
-//  glm::decompose(mat, scale, rotation, translation, skew, perspective);
-//  float uniformScale = 1.0f;
-//  //std::max({scale.x, scale.y, scale.z});
+//   glm::decompose(mat, scale, rotation, translation, skew, perspective);
+//   float uniformScale = 1.0f;
+//   //std::max({scale.x, scale.y, scale.z});
 //
-//  glm::mat4 handleMat =
-//      glm::translate(glm::mat4(1.f), translation) *
-//      glm::mat4_cast(rotation) *
-//      glm::scale(glm::mat4(1.f), glm::vec3(uniformScale));
+//   glm::mat4 handleMat =
+//       glm::translate(glm::mat4(1.f), translation) *
+//       glm::mat4_cast(rotation) *
+//       glm::scale(glm::mat4(1.f), glm::vec3(uniformScale));
 //
-//  auto vtkMat = glmToVtk(mat);
-//  auto vtkHandleMat = glmToVtk(handleMat);
+//   auto vtkMat = glmToVtk(mat);
+//   auto vtkHandleMat = glmToVtk(handleMat);
 //
-//  for (auto& [prop, widget] : actorWidgets_)
-//  {
-//    auto actor = vtkActor::SafeDownCast(prop);
-//    if (!actor) continue;
+//   for (auto& [prop, widget] : actorWidgets_)
+//   {
+//     auto actor = vtkActor::SafeDownCast(prop);
+//     if (!actor) continue;
 //
-//    auto groupIt = actorWidgetGroups_.find(prop);
+//     auto groupIt = actorWidgetGroups_.find(prop);
 //
-//    if (groupIt == actorWidgetGroups_.end()) continue;
+//     if (groupIt == actorWidgetGroups_.end()) continue;
 //
-//    if (groupIt->second != activeWidgetGroup_) continue;
+//     if (groupIt->second != activeWidgetGroup_) continue;
 //
-//    auto id = widget->uniqueID();
-//    if (id.find("Edge") != std::string::npos)
-//    {
-//      actor->SetUserMatrix(vtkMat);
-//    }
-//    else
-//    {
-//      actor->SetUserMatrix(vtkHandleMat);
-//    }
-//  }
-//}
+//     auto id = widget->uniqueID();
+//     if (id.find("Edge") != std::string::npos)
+//     {
+//       actor->SetUserMatrix(vtkMat);
+//     }
+//     else
+//     {
+//       actor->SetUserMatrix(vtkHandleMat);
+//     }
+//   }
+// }
 
 void VtkRenderer::rebuildClippingPlanes()
 {
@@ -765,6 +746,68 @@ void VtkRenderer::applyClippingPlanesToScene()
     for (auto& plane : vtkClippingPlanes_)
       mapper->AddClippingPlane(plane);
   }
+
+  if (textAsActors_)
+    applyClippingPlanesToTextActors();
+  else
+    applyClippingPlanesToTextHierarchy();
+}
+
+void VtkRenderer::applyClippingPlanesToTextActors()
+{
+  for (auto& actor : textActors_)
+  {
+    if (!actor) continue;
+
+    double p[3];
+    actor->GetPosition(p);
+
+    bool visible = true;
+
+    for (auto& plane : vtkClippingPlanes_)
+    {
+      if (plane && plane->EvaluateFunction(p) < 0.0)
+      {
+        visible = false;
+        break;
+      }
+    }
+
+    actor->SetVisibility(visible ? 1 : 0);
+  }
+}
+
+void VtkRenderer::applyClippingPlanesToTextHierarchy()
+{
+  textHierarchies_.points->Reset();
+  textHierarchies_.labels->Reset();
+
+  for (const auto& label : textHierarchies_.sourceLabels)
+  {
+    double p[3] = {label.position.x(), label.position.y(), label.position.z()};
+
+    bool visible = true;
+
+    for (auto& plane : vtkClippingPlanes_)
+    {
+      if (plane->EvaluateFunction(p) < 0.0)
+      {
+        visible = false;
+        break;
+      }
+    }
+
+    if (visible)
+    {
+      textHierarchies_.points->InsertNextPoint(label.position.x(), label.position.y(), label.position.z());
+
+      textHierarchies_.labels->InsertNextValue(label.text);
+    }
+  }
+
+  textHierarchies_.points->Modified();
+  textHierarchies_.labels->Modified();
+  textHierarchies_.polyData->Modified();
 }
 
 void VtkRenderer::setBackgroundColor(const QColor& color)
@@ -794,7 +837,7 @@ void VtkRenderer::initialize()
   auto orientationOverlay = std::make_unique<VtkOrientationOverlay>();
   orientationOverlay->setVisible(true);
   overlayManager_->addOverlay(OverlayType::Orientation, std::move(orientationOverlay));
-  //scale bar
+  // scale bar
   auto scalebarOverlay = std::make_unique<VtkScaleBarOverlay>();
   scalebarOverlay->setVisible(false);
   overlayManager_->addOverlay(OverlayType::Scalebar, std::move(scalebarOverlay));
@@ -832,24 +875,19 @@ void VtkRenderer::onCameraModified()
   overlayManager_->cameraChanged(camera);
 }
 
-namespace
+namespace {
+bool geometryIsText(const VtkGeometryObjectHandle& geo)
 {
-    bool geometryIsText(const VtkGeometryObjectHandle& geo)
-    {
-      return
-          geo->type == GeometryType::TEXT_LABELS ||
-          geo->type == GeometryType::NODE_LABELS ||
-          geo->type == GeometryType::EDGE_LABELS ||
-          geo->type == GeometryType::FACE_LABELS ||
-          geo->type == GeometryType::CELL_LABELS;
-    }
+  return geo->type == GeometryType::TEXT_LABELS || geo->type == GeometryType::NODE_LABELS || geo->type == GeometryType::EDGE_LABELS || geo->type == GeometryType::FACE_LABELS ||
+         geo->type == GeometryType::CELL_LABELS;
+}
 }
 
 void VtkRenderer::addGeometry(const VtkGeometryObjectHandle& geo)
 {
   if (!geo) return;
 
-  //text only
+  // text only
   if (geometryIsText(geo))
   {
     renderTextLabels(geo);
@@ -1262,14 +1300,16 @@ void sampleColorMap(const VtkGeometryObject::TransferFunc& tfn, double scalar, d
 
 void VtkRenderer::renderTextLabels(const VtkGeometryObjectHandle& geo)
 {
-    if (geo->tfn.fromColorMap)
-    {
-      renderTextAsActors(geo);
-    }
-    else
-    {
-      renderTextAsHierarchy(geo);
-    }
+  if (geo->tfn.fromColorMap)
+  {
+    renderTextAsActors(geo);
+    textAsActors_ = true;
+  }
+  else
+  {
+    renderTextAsHierarchy(geo);
+    textAsActors_ = false;
+  }
 }
 
 void VtkRenderer::renderTextAsActors(const Core::Datatypes::VtkGeometryObjectHandle& geo)
@@ -1289,8 +1329,7 @@ void VtkRenderer::renderTextAsActors(const Core::Datatypes::VtkGeometryObjectHan
       }
     }
 
-    if (!visible)
-        continue;
+    if (!visible) continue;
 
     auto actor = vtkSmartPointer<vtkBillboardTextActor3D>::New();
 
@@ -1310,6 +1349,7 @@ void VtkRenderer::renderTextAsActors(const Core::Datatypes::VtkGeometryObjectHan
     prop->SetColor(r, g, b);
 
     renderer_->AddActor(actor);
+    textActors_.push_back(actor);
   }
 }
 
@@ -1322,7 +1362,7 @@ void VtkRenderer::renderTextAsHierarchy(const Core::Datatypes::VtkGeometryObject
 
   for (const auto& label : geo->textLabels)
   {
-    //evaluate against clipping planes
+    // evaluate against clipping planes
     double p[3] = {label.position.x(), label.position.y(), label.position.z()};
     bool visible = true;
 
@@ -1346,6 +1386,8 @@ void VtkRenderer::renderTextAsHierarchy(const Core::Datatypes::VtkGeometryObject
   polyData->SetPoints(points);
   polyData->GetPointData()->AddArray(labels);
 
+  textHierarchies_ = {points, labels, polyData, geo->textLabels};
+
   auto hierarchy = vtkSmartPointer<vtkPointSetToLabelHierarchy>::New();
 
   hierarchy->SetInputData(polyData);
@@ -1355,10 +1397,7 @@ void VtkRenderer::renderTextAsHierarchy(const Core::Datatypes::VtkGeometryObject
 
   textProp->SetFontSize(static_cast<int>(geo->textStyle.size));
 
-  textProp->SetColor(
-      geo->textStyle.color[0],
-      geo->textStyle.color[1],
-      geo->textStyle.color[2]);
+  textProp->SetColor(geo->textStyle.color[0], geo->textStyle.color[1], geo->textStyle.color[2]);
 
   hierarchy->SetTextProperty(textProp);
 
@@ -1415,16 +1454,8 @@ vtkSmartPointer<vtkLookupTable> VtkRenderer::createLookupTable(const VtkGeometry
   return lut;
 }
 
-void VtkRenderer::addDirectionalLight(
-    [[maybe_unused]] glm::vec3 color,
-    [[maybe_unused]] glm::vec3 direction)
-{
-}
+void VtkRenderer::addDirectionalLight([[maybe_unused]] glm::vec3 color, [[maybe_unused]] glm::vec3 direction) {}
 
-void VtkRenderer::addAmbientLight(
-    [[maybe_unused]] glm::vec3 color,
-    [[maybe_unused]] float intensity)
-{
-}
+void VtkRenderer::addAmbientLight([[maybe_unused]] glm::vec3 color, [[maybe_unused]] float intensity) {}
 
 #endif
