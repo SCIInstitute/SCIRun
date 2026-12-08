@@ -31,6 +31,7 @@
 #ifndef CORE_LOGGING_LOG_H
 #define CORE_LOGGING_LOG_H
 
+#include <mutex>
 #include <string>
 #include <Core/Logging/LoggerFwd.h>
 #ifndef Q_MOC_RUN
@@ -94,6 +95,7 @@ namespace SCIRun
         bool useLog_;
       private:
         Logger2 logger_;
+        std::once_flag loggerInit_;
         std::string name_;
         bool verbose_{false};
         std::vector<spdlog::sink_ptr> sinks_;

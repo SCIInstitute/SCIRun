@@ -117,20 +117,16 @@ Logger2 Log2::get()
 {
   if (useLog_)
   {
-    static std::mutex mutex;
-    if (!logger_)
+    // call_once, not double-checked locking: the unlocked read of logger_ raced with its assignment.
+    std::call_once(loggerInit_, [this]()
     {
-      std::lock_guard<std::mutex> g(mutex);
-      if (!logger_)
-      {
-        std::transform(customSinks_.begin(), customSinks_.end(), std::back_inserter(sinks_),
-          [](LogAppenderStrategyPtr app) { return std::make_shared<ThreadedSink>(app); });
-        logger_ = makeLoggerLogged(name_, sinks_.begin(), sinks_.end());
-        logger_->trace("{} log initialized.", name_);
-		    logger_->flush_on(spdlog::level::err);
-        setVerbose(verbose());
-      }
-    }
+      std::transform(customSinks_.begin(), customSinks_.end(), std::back_inserter(sinks_),
+        [](LogAppenderStrategyPtr app) { return std::make_shared<ThreadedSink>(app); });
+      logger_ = makeLoggerLogged(name_, sinks_.begin(), sinks_.end());
+      logger_->trace("{} log initialized.", name_);
+      logger_->flush_on(spdlog::level::err);
+      setVerbose(verbose());
+    });
   }
 
   return logger_;
