@@ -54,7 +54,14 @@ scirun_connect_modules(clip, 0, show, 0)
 scirun_connect_modules(rescale, 0, show, 1)
 
 view = scirun_add_module("ViewScene")
+# ViewScene auto-views only when first shown, before any geometry: frame the grid here,
+# tilted back so the bars stand out of the calendar.
+scirun_set_module_state(view, "CameraLookAt", [26.5, 3.5, levels / 2.0])
+scirun_set_module_state(view, "CameraDistance", 100.0)
+scirun_set_module_state(view, "CameraRotation", [0.99, -0.14, 0.0, 0.0])
 scirun_connect_modules(show, 0, view, 0)
 
-scirun_execute_all()
+# Save first: execute_all holds the network lock until the run ends, so a later API call
+# blocks while holding the GIL that InterfaceWithPython needs, a deadlock.
 scirun_save_network(os.path.join(here, "activity_grid.srn5"))
+scirun_execute_all()
