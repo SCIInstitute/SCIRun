@@ -226,7 +226,7 @@ namespace Render {
     void processViewSceneObjectFeedback();
     void processMeshComponentSelection();
     void fireTransientStateChangeSignalForGeomData();
-    void updateTransientList();
+    void updateTransientListLocked();
     void syncMeshComponentFlags(const std::string& connectedModuleId, Dataflow::Networks::ModuleStateHandle state);
     unsigned long getCurrentTimeSinceEpoch();
 
