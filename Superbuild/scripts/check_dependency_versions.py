@@ -76,6 +76,7 @@ DEPENDENCIES = [
     ("Cleaver2", "CLEAVER2_GIT_URL", "CLEAVER2_GIT_TAG", "SCIInstitute/Cleaver2"),
     ("spdlog", "SPDLOG_GIT_URL", "SPDLOG_GIT_TAG", "gabime/spdlog"),
     ("Tny", "TNY_GIT_URL", "TNY_GIT_TAG", None),
+    ("libxml2", "LIBXML2_GIT_URL", "LIBXML2_GIT_TAG", "GNOME/libxml2"),
 ]
 
 # Statuses that mean a human must act. Transient "ERROR" rows (ls-remote or an
