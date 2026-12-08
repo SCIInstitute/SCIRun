@@ -48,7 +48,9 @@ def crashing_frames(body: dict) -> list[dict]:
 def first_app_frame(frames: list[dict], images: list[dict]) -> str:
     for f in frames:
         text = frame_text(f, images)
-        if not text.startswith(SYSTEM_IMAGE_PREFIXES) and "QtCore" not in text.split(":")[0]:
+        # The linker folds identical functions into <deduplicated_symbol>: no name to group by.
+        if (not text.startswith(SYSTEM_IMAGE_PREFIXES) and "QtCore" not in text.split(":")[0]
+                and f.get("symbol") != "<deduplicated_symbol>"):
             return text
     return frame_text(frames[0], images) if frames else "(no frames)"
 
