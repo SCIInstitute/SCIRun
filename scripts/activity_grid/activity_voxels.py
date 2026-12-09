@@ -6,11 +6,12 @@
 REPO = "."            # git repo to count commits in (ignored if GITHUB_USER is set)
 AUTHOR = ""           # git --author filter; empty = everyone
 GITHUB_USER = ""      # set (with GITHUB_TOKEN in the env) to use the real contribution calendar
+CALENDAR_FILE = ""    # saved GraphQL calendar JSON (see README); overrides GITHUB_USER and git
 LEVELS = 8            # tallest bar, in voxels
 # --- end config ---
 
 
-def activity_voxels(repo, author, github_user, levels, today=None):
+def activity_voxels(repo, author, github_user, calendar_file, levels, today=None):
     import datetime as dt
     import json
     import math
@@ -32,6 +33,11 @@ def activity_voxels(repo, author, github_user, levels, today=None):
         out = subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
         return Counter(dt.date.fromisoformat(d) for d in out.split())
 
+    def calendar_counts(response):
+        cal = response["data"]["user"]["contributionsCollection"]["contributionCalendar"]
+        return Counter({dt.date.fromisoformat(d["date"]): d["contributionCount"]
+                        for w in cal["weeks"] for d in w["contributionDays"]})
+
     def from_github():
         query = ("query($u:String!){user(login:$u){contributionsCollection{contributionCalendar"
                  "{weeks{contributionDays{date contributionCount}}}}}}")
@@ -40,11 +46,13 @@ def activity_voxels(repo, author, github_user, levels, today=None):
             data=json.dumps({"query": query, "variables": {"u": github_user}}).encode(),
             headers={"Authorization": "bearer " + os.environ["GITHUB_TOKEN"]})
         with urllib.request.urlopen(req) as resp:
-            cal = json.load(resp)["data"]["user"]["contributionsCollection"]["contributionCalendar"]
-        return Counter({dt.date.fromisoformat(d["date"]): d["contributionCount"]
-                        for w in cal["weeks"] for d in w["contributionDays"]})
+            return calendar_counts(json.load(resp))
 
-    counts = from_github() if github_user else from_git()
+    if calendar_file:
+        with open(calendar_file) as f:
+            counts = calendar_counts(json.load(f))
+    else:
+        counts = from_github() if github_user else from_git()
     peak = max([c for d, c in counts.items() if start <= d <= today] + [1])
 
     # One value per LatVol cell, x fastest: x = week, y = weekday (Sunday on top), z = height.
@@ -60,4 +68,4 @@ def activity_voxels(repo, author, github_user, levels, today=None):
     return [[v] for v in values]
 
 
-matrixOutput1 = activity_voxels(REPO, AUTHOR, GITHUB_USER, LEVELS)
+matrixOutput1 = activity_voxels(REPO, AUTHOR, GITHUB_USER, CALENDAR_FILE, LEVELS)

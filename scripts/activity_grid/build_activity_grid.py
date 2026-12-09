@@ -8,8 +8,10 @@ code = open(os.path.join(here, "activity_voxels.py")).read()
 
 # Bake config from the environment into the module so the saved network stands alone.
 for key, env, default in [("REPO", "ACTIVITY_REPO", "."), ("AUTHOR", "ACTIVITY_AUTHOR", ""),
-                          ("GITHUB_USER", "GITHUB_USER", "")]:
-    value = os.path.abspath(os.environ.get(env, default)) if key == "REPO" else os.environ.get(env, default)
+                          ("GITHUB_USER", "GITHUB_USER", ""), ("CALENDAR_FILE", "ACTIVITY_CALENDAR", "")]:
+    value = os.environ.get(env, default)
+    if key in ("REPO", "CALENDAR_FILE") and value:
+        value = os.path.abspath(value)
     code = code.replace(key + ' = "' + default + '"', key + " = " + repr(value), 1)
 levels = int(os.environ.get("ACTIVITY_LEVELS", "8"))
 code = code.replace("LEVELS = 8", "LEVELS = " + str(levels), 1)
