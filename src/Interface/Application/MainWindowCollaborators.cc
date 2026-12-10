@@ -1008,7 +1008,9 @@ SCIRunGuiRunner::SCIRunGuiRunner(QApplication& app)
                     "QTabBar::tab{background-color:rgb(66,66,69);border:1px solid black;padding:3px 8px}"
                     "QTabBar::tab:selected{background-color:rgb(96,96,100)}"
 #endif
-                    "QLineEdit{border:1px solid white}"
+                    // A border makes Qt paint these itself; the macOS 26 native bezel is white (#2912).
+                    "QLineEdit,QAbstractSpinBox{border:1px solid white}"
+                    "QAbstractSpinBox:disabled{color:gray;border-color:gray}"
                     "QToolBar{"
                     "border:1px solid black;"
                     "color:black;}"
