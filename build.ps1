@@ -32,8 +32,9 @@
 .PARAMETER BuildVerbose
     Show full compiler command lines during the build.
 
-.PARAMETER WithTetgen
-    Include the Tetgen mesh generation library (GPL license).
+.PARAMETER WithoutTetgen
+    Exclude the Tetgen mesh generation library. Tetgen is GPL-licensed and
+    included by default, matching the Superbuild's default.
     See https://tetgen.org for license details.
 
 .PARAMETER Headless
@@ -131,7 +132,7 @@ param(
     [switch]$Debug,
     [switch]$Release,
     [switch]$BuildVerbose,
-    [switch]$WithTetgen,
+    [switch]$WithoutTetgen,
     [switch]$Headless,
     [switch]$Documentation,
     [string]$CMakePath    = "",
@@ -215,11 +216,26 @@ function Enable-TLS12 {
 function Invoke-Download([string]$url, [string]$dest, [string]$label) {
     Enable-TLS12
     Write-Info "Downloading $label..."
-    try {
-        Invoke-WebRequest -Uri $url -OutFile $dest -UseBasicParsing
-    } catch {
-        Exit-WithError "Download failed for $label.`n    URL: $url`n    Error: $_"
+    # These come from github.com and friends, which serve the odd 504; a prereq
+    # installer is not worth failing a 90-minute build over. Retry rather than
+    # abort, as the CI workflows do for apt (#2731).
+    $attempts = 3
+    for ($i = 1; $i -le $attempts; $i++) {
+        try {
+            Invoke-WebRequest -Uri $url -OutFile $dest -UseBasicParsing
+            return
+        } catch {
+            $err = $_
+            # A failed attempt can leave a truncated file that the next one would
+            # otherwise be asked to append to or that a caller might install.
+            if (Test-Path $dest) { Remove-Item $dest -Force -ErrorAction SilentlyContinue }
+            if ($i -lt $attempts) {
+                Write-Info "Download of $label failed (attempt $i of $attempts); retrying..."
+                Start-Sleep -Seconds ($i * 5)
+            }
+        }
     }
+    Exit-WithError "Download failed for $label after $attempts attempts.`n    URL: $url`n    Error: $err"
 }
 
 function Sync-EnvPath {
@@ -558,8 +574,8 @@ function Invoke-Configure([string]$buildDir, [string]$sourceDir, [string]$buildT
         "-A", "x64",
         "-DCMAKE_BUILD_TYPE:STRING=$buildType",
         "-DCMAKE_VERBOSE_MAKEFILE:BOOL=$(if ($BuildVerbose) {'ON'} else {'OFF'})",
-        "-DBUILD_HEADLESS:BOOL=$(if ($Headless) {'ON'} else {'OFF'})",
-        "-DWITH_TETGEN:BOOL=$(if ($WithTetgen) {'ON'} else {'OFF'})",
+        "-DWITH_GUI:BOOL=$(if ($Headless) {'OFF'} else {'ON'})",
+        "-DWITH_TETGEN:BOOL=$(if ($WithoutTetgen) {'OFF'} else {'ON'})",
         "-DBUILD_DOCUMENTATION:BOOL=$(if ($Documentation) {'ON'} else {'OFF'})",
         "-DSCIRUN_QT_MIN_VERSION:STRING=$QtVersion"
     )
@@ -630,51 +646,47 @@ function Copy-RuntimeDLL([string]$buildDir, [string]$buildType) {
         return
     }
 
-    # Prefer windeployqt -- it resolves the full transitive Qt dependency graph.
     if ($script:qtFoundPath -ne "") {
-        $wdq = "$($script:qtFoundPath)\bin\windeployqt.exe"
-        if (Test-Path $wdq) {
-            $exe = "$outputDir\SCIRun.exe"
-            if (Test-Path $exe) {
-                Write-Info "Running windeployqt..."
-                & $wdq "--$($buildType.ToLower())" "$exe"
-                if ($LASTEXITCODE -eq 0) {
-                    Write-OK "Qt DLLs deployed via windeployqt."
-                } else {
-                    Write-Warn "windeployqt returned $LASTEXITCODE. Qt DLLs may be incomplete."
-                }
+        $qtBin = "$($script:qtFoundPath)\bin"
+        $wdq   = "$qtBin\windeployqt.exe"
+        # windeployqt rejects SCIRun.exe ("not a Qt executable"): Qt only arrives
+        # through Interface_Application.dll, so deploy from that instead.
+        $qtEntry = "$outputDir\Interface_Application.dll"
+        if ((Test-Path $wdq) -and (Test-Path $qtEntry)) {
+            Write-Info "Running windeployqt on Interface_Application.dll..."
+            & $wdq "--$($buildType.ToLower())" --no-translations --no-compiler-runtime --dir $outputDir $qtEntry | Out-Null
+            if ($LASTEXITCODE -eq 0) {
+                Write-OK "Qt DLLs and plugins deployed via windeployqt."
             } else {
-                Write-Warn "SCIRun.exe not found at $exe -- skipping windeployqt."
+                Write-Warn "windeployqt returned $LASTEXITCODE. Qt DLLs may be incomplete."
             }
         } else {
-            # Manual fallback: copy known Qt DLLs and the platforms plugin
-            Write-Info "windeployqt not found; copying Qt DLLs manually..."
-            $qtBin = "$($script:qtFoundPath)\bin"
-            $major = $QtVersion.Split(".")[0]
-            $dlls  = @("Qt${major}Core", "Qt${major}Gui", "Qt${major}Network",
-                       "Qt${major}OpenGL", "Qt${major}PrintSupport", "Qt${major}Svg",
-                       "Qt${major}Widgets", "Qt${major}Concurrent")
-            foreach ($dll in $dlls) {
-                $src = "$qtBin\$dll.dll"
-                if (Test-Path $src) {
-                    Copy-Item $src $outputDir -Force
-                    Write-Info "  Copied $dll.dll"
-                } else {
-                    Write-Warn "  Not found: $src"
-                }
-            }
-
-            # Qt platform plugin (qwindows.dll) -- required at startup
+            Write-Info "windeployqt or Interface_Application.dll not found; copying Qt manually..."
             $platformsDst = "$outputDir\platforms"
-            if (-not (Test-Path $platformsDst)) {
-                New-Item -ItemType Directory -Path $platformsDst | Out-Null
-            }
+            New-Item -ItemType Directory -Path $platformsDst -Force | Out-Null
             $platformsSrc = "$($script:qtFoundPath)\plugins\platforms"
             if (Test-Path $platformsSrc) {
                 Copy-Item "$platformsSrc\*" $platformsDst -Recurse -Force
                 Write-OK "Qt platform plugins copied."
             }
         }
+
+        # Top up any Qt module the binaries import that windeployqt didn't pick up
+        # (or all of them, on the manual path). Repeat so Qt-to-Qt imports
+        # (OpenGLWidgets -> OpenGL) are followed too.
+        do {
+            $copied = 0
+            $qtImports = Get-ChildItem -Path "$outputDir\*" -Include *.dll, *.exe -File |
+                ForEach-Object { [regex]::Matches([IO.File]::ReadAllText($_.FullName, [Text.Encoding]::ASCII), 'Qt\d\w+\.dll') } |
+                ForEach-Object Value | Sort-Object -Unique
+            foreach ($dll in $qtImports) {
+                if (-not (Test-Path "$outputDir\$dll") -and (Test-Path "$qtBin\$dll")) {
+                    Copy-Item "$qtBin\$dll" $outputDir -Force
+                    Write-Info "  Copied $dll"
+                    $copied++
+                }
+            }
+        } while ($copied -gt 0)
     }
 
     # Qwt (SCIRun's plotting library, built by the Superbuild)
@@ -684,9 +696,11 @@ function Copy-RuntimeDLL([string]$buildDir, [string]$buildType) {
         Write-OK "Copied qwt.dll"
     }
 
-    # Python DLL -- version varies, search with a wildcard
+    # Python DLL -- version varies, search with a wildcard. PCbuild holds both
+    # flavors; take only the _d ones for Debug and only the plain ones otherwise.
     $pythonDlls = Get-ChildItem "$buildDir\Externals\Source\Python_external\PCbuild\amd64\python3*.dll" `
-                    -ErrorAction SilentlyContinue
+                    -ErrorAction SilentlyContinue |
+                  Where-Object { ($_.BaseName -like '*_d') -eq ($buildType -eq 'Debug') }
     foreach ($pdll in $pythonDlls) {
         Copy-Item $pdll.FullName $outputDir -Force
         Write-OK "Copied $($pdll.Name)"
@@ -773,7 +787,7 @@ Write-Host "  Build type   : $buildType" -ForegroundColor White
 Write-Host "  Parallel jobs: $numJobs" -ForegroundColor White
 Write-Host "  Qt version   : $QtVersion$(if ($Headless) {' (N/A -- headless build)'})" -ForegroundColor White
 Write-Host "  Headless     : $Headless" -ForegroundColor White
-Write-Host "  With Tetgen  : $WithTetgen" -ForegroundColor White
+Write-Host "  With Tetgen  : $(-not $WithoutTetgen)" -ForegroundColor White
 Write-Host ""
 
 # Verify the Superbuild is where we expect it

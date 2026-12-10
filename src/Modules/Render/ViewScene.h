@@ -31,6 +31,9 @@
 
 #include <Dataflow/Network/ModuleWithAsyncDynamicPorts.h>
 #include <Core/Thread/Mutex.h>
+#include <atomic>
+#include <chrono>
+#include <mutex>
 #include <Core/Algorithms/Base/AlgorithmMacros.h>
 //TODO: split out header with shared state keys.
 #include <Modules/Render/OsprayViewer.h>
@@ -161,10 +164,17 @@ namespace Render {
   public:
     ~ViewSceneLocks();
     Core::Thread::Mutex& stateMutex() { return mutex_; }
-    Core::Thread::Mutex& screenShotMutex() { return screenShotMutex_; }
+    // Held by the dialog and released per rendered frame; timed so the module
+    // can give up if no frame ever comes (#2760).
+    std::timed_mutex& screenShotMutex() { return screenShotMutex_; }
+    // Set by the dialog in regression mode: windows there always paint, just
+    // slowly on CI, so the timeout only turns slow frames into failures (#2700).
+    void setWaitForFrameIndefinitely(bool wait) { waitForFrameIndefinitely_ = wait; }
+    bool waitForFrameIndefinitely() const { return waitForFrameIndefinitely_; }
   private:
     Core::Thread::Mutex mutex_ {"generalVSMutex"};
-    Core::Thread::Mutex screenShotMutex_ {"ViewSceneScreenShotMutex"};
+    std::timed_mutex screenShotMutex_;
+    std::atomic<bool> waitForFrameIndefinitely_ {false};
   };
 
   using ViewSceneLocksPtr = std::shared_ptr<ViewSceneLocks>;

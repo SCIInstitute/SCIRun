@@ -46,7 +46,7 @@
 #include <boost/algorithm/string/split.hpp>
 #include <boost/algorithm/string/classification.hpp>
 
-#ifdef BUILD_WITH_PYTHON
+#ifdef WITH_PYTHON
 #include <Dataflow/Engine/Python/NetworkEditorPythonAPI.h>
 #include <Dataflow/Engine/Controller/PythonImpl.h>
 #endif
@@ -71,7 +71,7 @@ NetworkEditorController::NetworkEditorController(ModuleFactoryHandle mf, ModuleS
   collabs_.algoFactory_ = af;
   collabs_.reexFactory_ = reex;
   collabs_.executorFactory_ = executorFactory;
-  #ifndef BUILD_HEADLESS
+  #ifdef WITH_GUI
   collabs_.executionManager_.reset(new ExecutionQueueManager);
   #else
   collabs_.executionManager_.reset(new SimpleExecutionManager);
@@ -86,7 +86,7 @@ NetworkEditorController::NetworkEditorController(ModuleFactoryHandle mf, ModuleS
 
   /// @todo should this class own the network or just keep a reference?
 
-#ifdef BUILD_WITH_PYTHON
+#ifdef WITH_PYTHON
   NetworkEditorPythonAPI::setImpl(makeShared<PythonImpl>(*this, collabs_.cmdFactory_));
 #endif
 
@@ -122,7 +122,7 @@ NetworkEditorController::NetworkEditorController(NetworkStateHandle network, Exe
 
 NetworkEditorController::~NetworkEditorController()
 {
-#ifdef BUILD_WITH_PYTHON
+#ifdef WITH_PYTHON
   NetworkEditorPythonAPI::clearImpl();
 #endif
   collabs_.executionManager_->stopExecution();
@@ -564,6 +564,37 @@ NetworkSignalManager::LoadingContext::~LoadingContext()
 // TODO: refactor the next two functions into one
 ///////
 
+namespace
+{
+  // The GUI also applies these (with the visual greying), but headless has no
+  // serialization manager, so without this a disabled module still executes (#2701).
+  void applyDisabledComponents(const NetworkStateInterface& network, const DisabledComponents& disabled)
+  {
+    const auto& mods = disabled.disabledModules;
+    const auto& conns = disabled.disabledConnections;
+    if (mods.empty() && conns.empty())
+      return;
+    for (size_t i = 0; i < network.nmodules(); ++i)
+    {
+      auto module = network.module(i);
+      if (std::find(mods.begin(), mods.end(), module->id().id_) != mods.end())
+        module->setExecutionDisabled(true);
+      for (const auto& port : module->inputPorts())
+      {
+        for (size_t c = 0; c < port->nconnections(); ++c)
+        {
+          auto conn = port->connection(c);
+          const auto desc = conn->id_.describe();
+          // Same "<to>--<from>" key the GUI writes in NetworkEditor::dumpDisabledComponents.
+          const auto key = desc.in_.moduleId_.id_ + "--" + desc.out_.moduleId_.id_;
+          if (std::find(conns.begin(), conns.end(), key) != conns.end())
+            conn->setDisable(true);
+        }
+      }
+    }
+  }
+}
+
 void NetworkEditorController::loadNetwork(const NetworkFileHandle& xml)
 {
   NetworkSignalManager::LoadingContext ctx(signals_.loadingContext_);
@@ -593,6 +624,7 @@ void NetworkEditorController::loadNetwork(const NetworkFileHandle& xml)
           signals_.connectionAdded_(cd);
         }
       }
+      applyDisabledComponents(*collabs_.theNetwork_, xml->disabledComponents);
       if (collabs_.serializationManager_)
       {
         collabs_.serializationManager_->updateModuleNotes(xml->moduleNotes);
@@ -604,7 +636,7 @@ void NetworkEditorController::loadNetwork(const NetworkFileHandle& xml)
       }
       else
       {
-#ifndef BUILD_HEADLESS
+#ifdef WITH_GUI
         logInfo("module position editor unavailable, module positions at default");
 #endif
       }

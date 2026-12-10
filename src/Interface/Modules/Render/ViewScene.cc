@@ -48,6 +48,7 @@
 #include <Interface/Modules/Base/CustomWidgets/CTK/ctkPopupWidget.h>
 #include <es-log/trace-log.h>
 #include <QOpenGLContext>
+#include <QWindow>
 #include <QPainter>
 #include <QToolTip>
 #include <gl-platform/GLPlatform.hpp>
@@ -455,6 +456,8 @@ ViewSceneDialog::ViewSceneDialog(const std::string& name, ModuleStateHandle stat
   state->connectSpecificStateChanged(Parameters::CameraDistance,[this](){Q_EMIT cameraDistanceChangeForwarder();});
   connect(this, &ViewSceneDialog::cameraDistanceChangeForwarder, this, &ViewSceneDialog::pullCameraDistance);
 
+  Modules::Render::ViewSceneLockManager::get(state_.get())->setWaitForFrameIndefinitely(
+    Application::Instance().parameters()->isRegressionMode());
   lockMutex();
 
   const std::string filesystemRoot = Application::Instance().executablePath().string();
@@ -1419,13 +1422,32 @@ void ViewSceneDialog::updateModifiedGeometries()
   spire->runGCOnNextExecution();
 }
 
+// isVisible() alone is not enough: Qt never paints an unexposed window (behind
+// others, minimized, another Space), so a requested frame would never finish
+// and the module would wait on screenShotMutex forever (#2760).
+bool ViewSceneDialog::glWidgetCanPaint() const
+{
+  const auto* gl = impl_->mGLWidget;
+  if (!gl->isVisible() || !gl->isValid())
+    return false;
+  const auto* top = gl->window();
+  if (top->windowState() & Qt::WindowMinimized)
+    return false;
+  const auto* handle = top->windowHandle();
+  return !handle || handle->isExposed();
+}
+
 void ViewSceneDialog::updateModifiedGeometriesAndSendScreenShot()
 {
   newGeometryValue(false, false);
-  if (impl_->mGLWidget->isVisible() && impl_->mGLWidget->isValid())
+  if (glWidgetCanPaint())
     impl_->mGLWidget->requestFrame();
   else
+  {
     unblockExecution();
+    // No requested frame will finish, so nothing else clears widget selection to proceed.
+    impl_->previousWidgetInfo_.setFrameIsFinished(true);
+  }
 
   auto spire = impl_->mSpire.lock();
   if (!spire)
@@ -1613,6 +1635,11 @@ void ViewSceneDialog::hideEvent(QHideEvent* evt)
     ScopedWidgetSignalBlocker ssb(this);
     state_->setValue(Parameters::ShowViewer, false);
   }
+
+  // A frame requested just before hiding will never paint; don't leave the
+  // module waiting on it (#2760).
+  if (impl_->mGLWidget->frameRequested())
+    unblockExecution();
 
   ModuleDialogGeneric::hideEvent(evt);
 }
@@ -1843,6 +1870,10 @@ void ViewSceneDialog::mouseReleaseEvent(QMouseEvent* event)
   const bool widgetMoved = spire->getWidgetTransform() != glm::mat4(1.0f);
   if (impl_->selectedWidget_)
   {
+    // Must precede the feedback: it re-executes the network, and releasing the module
+    // after that would let it read the screenshot before the new frame renders (#2865).
+    unblockExecution();
+
     if (widgetMoved)
     {
       Q_EMIT mousePressSignalForGeometryObjectFeedback(
@@ -1857,7 +1888,6 @@ void ViewSceneDialog::mouseReleaseEvent(QMouseEvent* event)
       impl_->previousWidgetInfo_.widgetColorRestored();
     }
 
-    unblockExecution();
     impl_->previousWidgetInfo_.setPreviousWidget(impl_->selectedWidget_);
     impl_->selectedWidget_.reset();
     spire->widgetMouseUp();
