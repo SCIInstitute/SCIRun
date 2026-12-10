@@ -90,7 +90,8 @@
     (Boost, Python, Qwt, ...) are reused and only SCIRun itself is compiled.
     -Debug, -Headless, -WithoutTetgen, -QtPath and the Qt version default to
     that build's settings; CMake stops with an error if one given here differs.
-    Build with the same -Debug/-Release as that build: MSVC cannot mix runtimes.
+    -Debug/-Release must match a configuration that build finished: MSVC cannot
+    mix runtimes, so the script stops if it doesn't.
     Example: -ExternalsFrom "C:\SR" -BuildDir "C:\SR-pr123"
 
 .PARAMETER ExternalsOnly
@@ -354,6 +355,17 @@ function Get-PythonBin {
         }
     }
     return $null
+}
+
+# Configurations in which every external of a Superbuild finished. Visual Studio
+# keeps ExternalProject stamps per configuration; "done" is the last one.
+function Get-ExternalsConfig([string]$dir) {
+    $stamps = @(Get-ChildItem "$dir\Externals\Stamp" -Directory -ErrorAction SilentlyContinue)
+    if ($stamps.Count -eq 0) { return }
+    foreach ($config in @("Release", "Debug")) {
+        $missing = @($stamps | Where-Object { -not (Test-Path "$($_.FullName)\$config\$($_.Name)-done") })
+        if ($missing.Count -eq 0) { $config }
+    }
 }
 
 # --- Installation helpers ---
@@ -796,8 +808,13 @@ if ($ExternalsFrom -ne "") {
         $m = $extCache | Select-String -Pattern "^$([regex]::Escape($name)):[A-Z]+=(.*)$" | Select-Object -First 1
         if ($m) { return $m.Matches[0].Groups[1].Value } else { return "" }
     }
+    # CMAKE_BUILD_TYPE is unset when the externals were configured for Visual
+    # Studio without this script, so go by which configurations finished.
+    $extConfigs = @(Get-ExternalsConfig $script:externalsDir)
+    $extDefault = Get-ExtCacheValue "CMAKE_BUILD_TYPE"
+    if ($extConfigs.Count -gt 0 -and $extDefault -notin $extConfigs) { $extDefault = $extConfigs[0] }
     if (-not $PSBoundParameters.ContainsKey('Debug') -and -not $PSBoundParameters.ContainsKey('Release')) {
-        $Debug = (Get-ExtCacheValue "CMAKE_BUILD_TYPE") -eq "Debug"
+        $Debug = $extDefault -eq "Debug"
     }
     if (-not $PSBoundParameters.ContainsKey('Headless')) {
         $Headless = (Get-ExtCacheValue "WITH_GUI") -match "^(OFF|FALSE|NO|0)$"
@@ -813,6 +830,13 @@ if ($Debug -and $Release) {
     Exit-WithError "Cannot specify both -Debug and -Release. Omit both for the default Release build."
 }
 $buildType = if ($Debug) { "Debug" } else { "Release" }
+
+if ($ExternalsFrom -ne "" -and $buildType -notin $extConfigs) {
+    if ($extConfigs.Count -gt 0) {
+        Exit-WithError "-ExternalsFrom: the externals in $($script:externalsDir) were built as $($extConfigs -join ', '), not $buildType.`n    Use -$($extConfigs[0]), or point -ExternalsFrom at a $buildType build."
+    }
+    Exit-WithError "-ExternalsFrom: the externals in $($script:externalsDir) are not finished. Build them first:`n    cmake --build $($script:externalsDir) --config $buildType --target SCIRun_external-configure"
+}
 
 # Resolve Qt version: -Qt6 / -Qt5 switches override -QtVersion; default is Qt 5.15.2
 if ($Qt5 -and $Qt6) {

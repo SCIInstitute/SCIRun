@@ -141,9 +141,9 @@ MACRO(scirun_externals_from_import)
     LIST(APPEND _ef_bad "CMAKE_BUILD_TYPE: this build '${CMAKE_BUILD_TYPE}', externals '${_ef_CMAKE_BUILD_TYPE}'")
   ENDIF()
   # A compiler update or another single-config generator is usually harmless,
-  # so these only warn.
+  # so these only warn. Visual Studio generators don't cache the compiler.
   FOREACH(_v CMAKE_CXX_COMPILER CMAKE_GENERATOR)
-    IF(NOT ${_v} STREQUAL _ef_${_v})
+    IF(_ef_${_v} AND NOT ${_v} STREQUAL _ef_${_v})
       MESSAGE(WARNING "EXTERNALS_FROM: ${_v} differs (this build '${${_v}}', "
         "externals '${_ef_${_v}}'). Link or runtime errors are likely if the ABI changed.")
     ENDIF()
