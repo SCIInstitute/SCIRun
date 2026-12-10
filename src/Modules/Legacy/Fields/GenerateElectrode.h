@@ -30,6 +30,7 @@
 #define MODULES_LEGACY_FIELDS_GENERATEELECTRODE_H
 
 #include <Dataflow/Network/GeometryGeneratingModule.h>
+#include <Core/Algorithms/Legacy/Fields/GenerateElectrodeFromPointsAlgo.h>
 #include <Modules/Legacy/Fields/share.h>
 
 namespace SCIRun
@@ -40,11 +41,6 @@ namespace SCIRun
     {
       namespace Fields
       {
-        ALGORITHM_PARAMETER_DECL(ElectrodeLength);
-        ALGORITHM_PARAMETER_DECL(ElectrodeThickness);
-        ALGORITHM_PARAMETER_DECL(NumberOfControlPoints);
-        ALGORITHM_PARAMETER_DECL(ElectrodeType);
-        ALGORITHM_PARAMETER_DECL(ElectrodeResolution);
         class GenerateElectrodeImpl;
       }
     }
@@ -71,9 +67,7 @@ namespace SCIRun
         OUTPUT_PORT(2, ControlPoints, Field);
         OUTPUT_PORT(3, ParameterMatrixOut, DenseMatrix);
 
-        MODULE_TRAITS_AND_INFO(ModuleFlags::NoAlgoOrUI);
-        //TODO: enable after UI is written
-        //MODULE_TRAITS_AND_INFO(ModuleFlags::ModuleHasUI);
+        MODULE_TRAITS_AND_INFO(ModuleFlags::ModuleHasUI);
 
       private:
         SharedPointer<Core::Algorithms::Fields::GenerateElectrodeImpl> impl_;

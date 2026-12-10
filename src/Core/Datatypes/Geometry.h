@@ -47,6 +47,7 @@ namespace Datatypes
     TRI_SURFACE,
     QUAD_SURFACE,
     STRUCTURED_VOLUME,
+    VOLUME_FACES,
     UNSTRUCTURED_VOLUME,
     SPHERE,
     CYLINDER,
@@ -154,7 +155,10 @@ namespace Datatypes
     std::vector<OsprayGeometryObjectHandle> objs_;
   };
 
-}}}
+
+}
+}
+}
 
 
 #endif
