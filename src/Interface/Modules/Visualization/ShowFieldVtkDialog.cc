@@ -53,11 +53,79 @@ ShowFieldVtkDialog::ShowFieldVtkDialog(const std::string& name, ModuleStateHandl
   addDoubleSpinBoxManager(defaultColorGDoubleSpinBox_, DefaultColorG);
   addDoubleSpinBoxManager(defaultColorBDoubleSpinBox_, DefaultColorB);
   addDoubleSpinBoxManager(defaultColorADoubleSpinBox_, DefaultColorA);
-  addDoubleSpinBoxManager(RadiusSpinBox_, Radius);
-  addCheckBoxManager(UseNormalCheckBox_, UseNormals);
-  addCheckBoxManager(ShowNodesCheckBox_, ShowNodes);
-  addCheckBoxManager(ShowFacesCheckBox_, ShowFaces);
-  addCheckBoxManager(ShowAllFacesCheckBox_, ShowAllFaces);
-  addCheckBoxManager(ShowEdgesCheckBox_, ShowEdges);
-  addCheckBoxManager(ShowVolumeCheckBox_, ShowVolume);
+  addDoubleSpinBoxManager(scaleSphereDoubleSpinBox_, NodeRadius);
+  addSpinBoxManager(sphereResolutionSpinBox, NodeResolution);
+  addDoubleSpinBoxManager(scaleEdgeDoubleSpinBox_, EdgeRadius);
+  addSpinBoxManager(cylinder_res_spin, EdgeResolution);
+  addCheckBoxManager(useFaceNormalsCheckBox_, UseNormals);
+  addCheckBoxManager(showNodesCheckBox_, ShowNodes);
+  addCheckBoxManager(showFacesCheckBox_, ShowFaces);
+  addCheckBoxManager(showAllFacesCheckBox_, ShowAllFaces);
+  addCheckBoxManager(showEdgesCheckBox_, ShowEdges);
+  addCheckBoxManager(showVolumeCheckBox_, ShowVolume);
+  addCheckBoxManager(showDataValuesCheckBox_, ShowDataValues);
+  addCheckBoxManager(showNodeIndicesCheckBox_, ShowNodeIndices);
+  addCheckBoxManager(showEdgeIndicesCheckBox_, ShowEdgeIndices);
+  addCheckBoxManager(showFaceIndicesCheckBox_, ShowFaceIndices);
+  addCheckBoxManager(showCellIndicesCheckBox_, ShowCellIndices);
+  addCheckBoxManager(renderIndicesLocationsCheckBox_, ShowCoordinates);
+  addRadioButtonGroupManager({defaultNodeColoringButton_, colormapLookupNodeColoringButton_}, NodesColoring);
+  addRadioButtonGroupManager({ defaultEdgeColoringButton_, colormapLookupEdgeColoringButton_ }, EdgesColoring);
+  addRadioButtonGroupManager({ defaultFaceColoringButton_, colormapLookupFaceColoringButton_ }, FacesColoring);
+  addRadioButtonGroupManager({ defaultVolumeColoringButton_, colormapLookupVolumeColoringButton_ }, VolumeColoring);
+  addRadioButtonGroupManager({ textColoringRadioButton_, colormapLookupTextRadioButton_ }, TextColoring);
+  addSpinBoxManager(textSizeSpinBox_, TextSize);
+
+  connect(textColorPushButton_, &QPushButton::clicked, this, &ShowFieldVtkDialog::assignDefaultTextColor);
+  connect(showDataValuesCheckBox_, &QCheckBox::toggled, textColoringRadioButton_, &QWidget::setEnabled);
+  connect(showDataValuesCheckBox_, &QCheckBox::toggled, colormapLookupTextRadioButton_, &QWidget::setEnabled);
+}
+
+void ShowFieldVtkDialog::pullSpecial()
+{
+  //defaultMeshColor_ = colorFromState(Parameters::DefaultMeshColor);
+  defaultTextColor_ = colorFromState(TextColor);
+
+  QString styleSheet =
+      "QLabel{ background: rgb(" + QString::number(defaultTextColor_.red()) + "," + QString::number(defaultTextColor_.green()) + "," + QString::number(defaultTextColor_.blue()) + "); }";
+  textColorLabel_->setStyleSheet(styleSheet);
+
+  textColoringRadioButton_->setEnabled(state_->getValue(ShowDataValues).toBool());
+  colormapLookupTextRadioButton_->setEnabled(state_->getValue(ShowDataValues).toBool());
+  //nodesTab_->setEnabled(state_->getValue(Parameters::NodesAvailable).toBool());
+  //displayOptionsTabs_->setTabText(0, nodesTab_->isEnabled() ? "Nodes" : "NO NODES");
+  //edgesTab_->setEnabled(state_->getValue(Parameters::EdgesAvailable).toBool());
+  //displayOptionsTabs_->setTabText(1, edgesTab_->isEnabled() ? "Edges" : "NO EDGES");
+  //facesTab_->setEnabled(state_->getValue(Parameters::FacesAvailable).toBool());
+  //displayOptionsTabs_->setTabText(2, facesTab_->isEnabled() ? "Faces" : "NO FACES");
+}
+
+void ShowFieldVtkDialog::push()
+{
+  if (!pulling_)
+  {
+    pushColor();
+  }
+}
+
+void ShowFieldVtkDialog::pushColor()
+{
+  colorToState(TextColor, defaultTextColor_);
+  //colorToState(Parameters::DefaultMeshColor, defaultMeshColor_);
+
+  QString styleSheet =
+      "QLabel{ background: rgb(" + QString::number(defaultTextColor_.red()) + "," + QString::number(defaultTextColor_.green()) + "," + QString::number(defaultTextColor_.blue()) + "); }";
+  textColorLabel_->setStyleSheet(styleSheet);
+}
+
+void ShowFieldVtkDialog::assignDefaultTextColor()
+{
+  auto newColor = QColorDialog::getColor(defaultTextColor_, this, "Choose default text color");
+  if (newColor.isValid())
+  {
+    defaultTextColor_ = newColor;
+    // TODO: set color of button to this color
+    // defaultMeshColorButton_->set
+    pushColor();
+  }
 }
