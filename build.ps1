@@ -54,22 +54,21 @@
 .PARAMETER QtPath
     Path to the Qt msvc directory containing 'lib' and 'bin' subdirectories.
     Example: -QtPath "C:\Qt\5.15.2\msvc2019_64"
-    If omitted, common locations are searched automatically.
+    If omitted, the build directory's current Qt is reused; otherwise common
+    locations are searched for an installed Qt.
 
 .PARAMETER Qt5
-    Use Qt 5 (version 5.15.2). This is the default; the flag is a convenient
-    shorthand when you want to be explicit or switch back from -Qt6.
+    Use an installed Qt 5. Without any Qt option, Qt 5.15.2 is preferred, then
+    the newest Qt found.
 
 .PARAMETER Qt6
-    Use Qt 6 (version 6.3.1). Qt 6 has a more modern OpenGL stack and is the
-    direction Qt development is heading, but is less battle-tested with SCIRun.
-    Overrides -QtVersion if both are supplied.
+    Use an installed Qt 6: 6.3.1 if present, then the newest found. Qt 6 has a
+    more modern OpenGL stack and is the direction Qt development is heading, but
+    is less battle-tested with SCIRun.
 
 .PARAMETER QtVersion
-    Exact Qt version string to download if Qt is not already installed.
-    Default: 5.15.2  (or 6.3.1 when -Qt6 is given)
-    Supported values: 5.12.8  5.15.2  6.3.1
-    Use -Qt5 / -Qt6 for the common case; -QtVersion for fine-grained control.
+    Exact Qt version to use; the script offers to download it if missing.
+    Not needed with -QtPath: the version is read from that directory.
 
 .PARAMETER BuildDir
     Directory for build files. Relative paths are resolved from the repo root.
@@ -179,6 +178,9 @@ $DL_CMAKE_URL        = "https://github.com/Kitware/CMake/releases/download/v$DL_
 $DL_VS_BUILDTOOLS_URL = "https://aka.ms/vs/17/release/vs_buildtools.exe"
 $DL_GIT_URL          = "https://github.com/git-for-windows/git/releases/download/v2.47.1.windows.1/Git-2.47.1-64-bit.exe"
 
+$QT_ROOTS            = @("C:\Qt", "D:\Qt", "$env:USERPROFILE\Qt",
+                         "$env:ProgramFiles\Qt", "${env:ProgramFiles(x86)}\Qt")
+
 # Script-level mutable state (avoids passing refs everywhere)
 $script:cmakeBin    = "cmake"
 $script:vsGenerator = ""
@@ -218,8 +220,8 @@ function Exit-WithError([string]$msg) {
 function Confirm-Install([string]$prompt) {
     if ($InstallPrereqs) { return $true }
     Write-Host ""
-    $answer = Read-Host "    $prompt [Y/n]"
-    return ($answer -eq "" -or $answer -match "^[Yy]")
+    $answer = Read-Host "    $prompt [y/N]"
+    return ($answer -match "^[Yy]")
 }
 
 function Test-IsAdmin {
@@ -332,9 +334,7 @@ function Find-Qt([string]$version) {
     if ($QtPath -ne "" -and (Test-Path $QtPath)) { return $QtPath }
 
     $variants  = @("msvc2022_64", "msvc2019_64")
-    $roots     = @("C:\Qt", "D:\Qt", "$env:USERPROFILE\Qt",
-                   "$env:ProgramFiles\Qt", "${env:ProgramFiles(x86)}\Qt")
-    foreach ($root in $roots) {
+    foreach ($root in $QT_ROOTS) {
         foreach ($vc in $variants) {
             $candidate = "$root\$version\$vc"
             # A valid Qt install has a cmake directory under lib/
@@ -342,6 +342,41 @@ function Find-Qt([string]$version) {
         }
     }
     return $null
+}
+
+# Version of the Qt installed at $path, or $null if there isn't one.
+function Get-QtVersionAt([string]$path) {
+    foreach ($file in @("Qt6\Qt6ConfigVersionImpl.cmake", "Qt6\Qt6ConfigVersion.cmake",
+                        "Qt5\Qt5ConfigVersion.cmake")) {
+        $file = "$path\lib\cmake\$file"
+        if (-not (Test-Path $file)) { continue }
+        $m = Select-String -Path $file -Pattern 'PACKAGE_VERSION "?(\d+\.\d+\.\d+)' | Select-Object -First 1
+        if ($m) { return $m.Matches[0].Groups[1].Value }
+    }
+    return $null
+}
+
+# Installed Qt to use when none was named: $preferred if present, else the newest
+# usable one, optionally limited to one major version. $null if there is none.
+function Find-InstalledQt([string]$preferred, [string]$major) {
+    # Qt built with MSVC 2022 doesn't link with the older VS 2019 toolset.
+    $variants = if ("$(@(Get-VSInfo)[0])" -like "*2019*") { @("msvc2019_64") } else { @("msvc2022_64", "msvc2019_64") }
+    $found = foreach ($root in ($QT_ROOTS | Where-Object { Test-Path $_ })) {
+        Get-ChildItem $root -Directory |
+            Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' } | ForEach-Object {
+                foreach ($vc in $variants) {
+                    $path = Join-Path $_.FullName $vc
+                    $version = Get-QtVersionAt $path
+                    if ($version) { [PSCustomObject]@{ Path = $path; Version = [Version]$version }; break }
+                }
+            }
+    }
+    # 6.0 - 6.2 are older than SCIRun supports.
+    $found | Where-Object { ($major -eq "" -or $_.Version.Major -eq $major) -and
+                            $_.Version -ge [Version]"5.15.0" -and
+                            -not ($_.Version.Major -eq 6 -and $_.Version.Minor -lt 3) } |
+        Sort-Object { $_.Version -eq [Version]$preferred }, Version -Descending |
+        Select-Object -First 1
 }
 
 function Get-PythonBin {
@@ -357,10 +392,19 @@ function Get-PythonBin {
     return $null
 }
 
+function Get-CacheValue([string]$dir, [string]$name) {
+    if (-not (Test-Path "$dir\CMakeCache.txt")) { return "" }
+    $m = Select-String -Path "$dir\CMakeCache.txt" -Pattern "^$([regex]::Escape($name)):[A-Z]+=(.*)$" |
+            Select-Object -First 1
+    if ($m) { return $m.Matches[0].Groups[1].Value } else { return "" }
+}
+
 # Configurations in which every external of a Superbuild finished. Visual Studio
 # keeps ExternalProject stamps per configuration; "done" is the last one.
+# SCIRun itself is skipped: -ExternalsOnly never finishes it.
 function Get-ExternalsConfig([string]$dir) {
-    $stamps = @(Get-ChildItem "$dir\Externals\Stamp" -Directory -ErrorAction SilentlyContinue)
+    $stamps = @(Get-ChildItem "$dir\Externals\Stamp" -Directory -ErrorAction SilentlyContinue |
+                Where-Object Name -ne "SCIRun_external")
     if ($stamps.Count -eq 0) { return }
     foreach ($config in @("Release", "Debug")) {
         $missing = @($stamps | Where-Object { -not (Test-Path "$($_.FullName)\$config\$($_.Name)-done") })
@@ -803,11 +847,7 @@ if ($ExternalsFrom -ne "") {
     if (-not (Test-Path $extCacheFile)) {
         Exit-WithError "-ExternalsFrom: no CMakeCache.txt in $($script:externalsDir). Point it at a built Superbuild directory."
     }
-    $extCache = Get-Content $extCacheFile
-    function Get-ExtCacheValue([string]$name) {
-        $m = $extCache | Select-String -Pattern "^$([regex]::Escape($name)):[A-Z]+=(.*)$" | Select-Object -First 1
-        if ($m) { return $m.Matches[0].Groups[1].Value } else { return "" }
-    }
+    function Get-ExtCacheValue([string]$name) { Get-CacheValue $script:externalsDir $name }
     # CMAKE_BUILD_TYPE is unset when the externals were configured for Visual
     # Studio without this script, so go by which configurations finished.
     $extConfigs = @(Get-ExternalsConfig $script:externalsDir)
@@ -835,26 +875,48 @@ if ($ExternalsFrom -ne "" -and $buildType -notin $extConfigs) {
     if ($extConfigs.Count -gt 0) {
         Exit-WithError "-ExternalsFrom: the externals in $($script:externalsDir) were built as $($extConfigs -join ', '), not $buildType.`n    Use -$($extConfigs[0]), or point -ExternalsFrom at a $buildType build."
     }
-    Exit-WithError "-ExternalsFrom: the externals in $($script:externalsDir) are not finished. Build them first:`n    cmake --build $($script:externalsDir) --config $buildType --target SCIRun_external-configure"
+    # Only a warning: CMake itself refuses externals that never finished.
+    Write-Warn "Can't tell whether the externals in $($script:externalsDir) were built as Debug or Release."
+    Write-Warn "Assuming $buildType. If libraries are missing, try the other one (-Debug / -Release)."
 }
 
-# Resolve Qt version: -Qt6 / -Qt5 switches override -QtVersion; default is Qt 5.15.2
+if ($CMakePath -ne "" -and -not (Test-Path $CMakePath)) {
+    Exit-WithError "cmake not found at: $CMakePath`n    To pass options to CMake, use: -CMakeArgs `"-DNAME=VALUE`""
+}
+
+# Resolve Qt: a named path or version wins, then the one this build directory
+# already uses, then an installed one. Only a missing Qt is offered for download.
 if ($Qt5 -and $Qt6) {
     Exit-WithError "Cannot specify both -Qt5 and -Qt6. Pick one."
 }
-if ($Qt6) {
-    if ($QtVersion -ne "" -and $QtVersion -notlike "6.*") {
-        Exit-WithError "-Qt6 conflicts with -QtVersion $QtVersion (not a Qt 6 version).`n    Use -Qt6 alone, or -QtVersion 6.3.1 explicitly."
-    }
-    if ($QtVersion -eq "") { $QtVersion = "6.3.1" }
-} elseif ($Qt5) {
-    if ($QtVersion -ne "" -and $QtVersion -notlike "5.*") {
-        Exit-WithError "-Qt5 conflicts with -QtVersion $QtVersion (not a Qt 5 version).`n    Use -Qt5 alone, or -QtVersion 5.15.2 explicitly."
-    }
-    if ($QtVersion -eq "") { $QtVersion = "5.15.2" }
-} elseif ($QtVersion -eq "") {
-    $QtVersion = "5.15.2"
+$qtMajorWanted = if ($Qt6) { "6" } elseif ($Qt5) { "5" } else { "" }
+if ($qtMajorWanted -ne "" -and $QtVersion -ne "" -and $QtVersion -notlike "$qtMajorWanted.*") {
+    Exit-WithError "-Qt$qtMajorWanted conflicts with -QtVersion $QtVersion."
 }
+if (-not $Headless) {
+    if ($QtPath -eq "" -and $QtVersion -eq "" -and $qtMajorWanted -eq "") {
+        $cachedQt = Get-CacheValue $resolvedBuildDir "Qt_PATH"
+        if ($cachedQt -ne "" -and (Get-QtVersionAt $cachedQt)) { $QtPath = $cachedQt }
+    }
+    if ($QtPath -ne "") {
+        $foundVersion = Get-QtVersionAt $QtPath
+        if (-not $foundVersion) {
+            Exit-WithError "No Qt found at: $QtPath`n    Point -QtPath at the msvc directory that holds bin\ and lib\, e.g. C:\Qt\6.8.3\msvc2022_64"
+        }
+        $wanted = if ($QtVersion -ne "") { $QtVersion.Split(".")[0] } else { $qtMajorWanted }
+        if ($wanted -ne "" -and $foundVersion -notlike "$wanted.*") {
+            Exit-WithError "$QtPath holds Qt $foundVersion, but Qt $(if ($QtVersion -ne '') { $QtVersion } else { $wanted }) was requested."
+        }
+        if ($QtVersion -eq "") { $QtVersion = $foundVersion }
+    } elseif ($QtVersion -eq "") {
+        $installedQt = Find-InstalledQt $(if ($Qt6) { "6.3.1" } else { "5.15.2" }) $qtMajorWanted
+        if ($installedQt) {
+            $QtPath = $installedQt.Path
+            $QtVersion = "$($installedQt.Version)"
+        }
+    }
+}
+if ($QtVersion -eq "") { $QtVersion = if ($Qt6) { "6.3.1" } else { "5.15.2" } }
 
 $numJobs = if ($Jobs -gt 0) {
     $Jobs
