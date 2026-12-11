@@ -720,10 +720,12 @@ jobs:
           # last crash of the run a moment to land.
           sleep 10
           mkdir -p "$GITHUB_WORKSPACE/crash-reports"
-          for d in "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticReports; do
-            [ -d "$d" ] && cp "$d"/SCIRun*.ips "$GITHUB_WORKSPACE/crash-reports/" 2>/dev/null
+          # nullglob: an unmatched glob made cp fail under bash -e, killing the step.
+          shopt -s nullglob
+          for f in "$HOME"/Library/Logs/DiagnosticReports/SCIRun*.ips /Library/Logs/DiagnosticReports/SCIRun*.ips; do
+            cp "$f" "$GITHUB_WORKSPACE/crash-reports/"
           done
-          echo "collected $(ls -1 "$GITHUB_WORKSPACE/crash-reports" 2>/dev/null | wc -l) crash report(s)"
+          python3 scripts/ci/summarize_crash_reports.py "$GITHUB_WORKSPACE/crash-reports"
         continue-on-error: true
 
       - name: Run unit tests (Windows)
@@ -798,6 +800,19 @@ jobs:
           # with llvm-profdata, and writes a text summary + HTML via llvm-cov.
           # No -R filter: cover both unit and regression tests.
           ./scripts/coverage.sh bin/SCIRun -- -j3 --timeout 300
+        continue-on-error: true
+
+      - name: Summarize macOS crash reports (coverage)
+        if: ${{ inputs.coverage && runner.os == 'macOS' }}
+        run: |
+          # Same as "Collect macOS crash reports"; the coverage run crashes the most.
+          sleep 10
+          mkdir -p crash-reports-coverage
+          shopt -s nullglob
+          for f in "$HOME"/Library/Logs/DiagnosticReports/SCIRun*.ips /Library/Logs/DiagnosticReports/SCIRun*.ips; do
+            cp "$f" crash-reports-coverage/
+          done
+          python3 scripts/ci/summarize_crash_reports.py crash-reports-coverage
         continue-on-error: true
 
       - name: Clean up per-process regression settings (coverage)
