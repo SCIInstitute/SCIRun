@@ -88,7 +88,7 @@ MACRO(scirun_externals_from_seed)
   ENDIF()
   LOAD_CACHE("${EXTERNALS_FROM}" READ_WITH_PREFIX _ef_
     CMAKE_PROJECT_NAME CMAKE_HOME_DIRECTORY CMAKE_BUILD_TYPE CMAKE_CXX_COMPILER CMAKE_GENERATOR
-    CMAKE_OSX_DEPLOYMENT_TARGET ${_ef_config_vars})
+    CMAKE_OSX_DEPLOYMENT_TARGET BUILD_TESTING ${_ef_config_vars})
   IF(NOT _ef_CMAKE_PROJECT_NAME STREQUAL "Superbuild")
     MESSAGE(FATAL_ERROR "EXTERNALS_FROM=${EXTERNALS_FROM} is a '${_ef_CMAKE_PROJECT_NAME}' build, "
       "not a SCIRun Superbuild. Point it at the outer build dir, not its SCIRun/ subdir.")
@@ -110,6 +110,10 @@ MACRO(scirun_externals_from_seed)
       SET(${_v} "${_ef_${_v}}" CACHE ${_t} "Taken from EXTERNALS_FROM")
     ENDIF()
   ENDFOREACH()
+  # Not in _ef_config_vars: tests don't change the externals, so either value is fine.
+  IF(DEFINED _ef_BUILD_TESTING AND NOT DEFINED CACHE{BUILD_TESTING})
+    SET(BUILD_TESTING "${_ef_BUILD_TESTING}" CACHE BOOL "Build with tests.")
+  ENDIF()
   # Toolkits are example data, not build inputs; the shared build has a copy.
   IF(NOT DEFINED CACHE{DOWNLOAD_TOOLKITS})
     SET(DOWNLOAD_TOOLKITS OFF CACHE BOOL "Download toolkit repositories.")

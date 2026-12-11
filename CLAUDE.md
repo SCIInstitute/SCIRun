@@ -72,7 +72,7 @@ For many branch/PR builds on one machine, keep one long-lived externals build an
 
 With direct CMake, use `-DEXTERNALS_FROM=<dir>` and `cmake --build <dir> --target SCIRun_external-configure` (externals only). Any built Superbuild also works as `EXTERNALS_FROM`.
 
-- **Settings:** build type, `WITH_*`, `PREBUILT_*`, `Qt_PATH` and the Qt version default to the externals build's values. Giving a different one is a configure error. A different compiler or generator only warns. Toolkit downloads default to off (example data, ~0.4 GB).
+- **Settings:** build type, `WITH_*`, `PREBUILT_*`, `Qt_PATH` and the Qt version default to the externals build's values. Giving a different one is a configure error. `BUILD_TESTING` also defaults to theirs, but can be overridden. A different compiler or generator only warns. Toolkit downloads default to off (example data, ~0.4 GB).
 - **`Superbuild/` changes:** the externals build writes `ExternalsManifest.txt`, a hash of each `Superbuild/` file that shapes the externals, after they all build. A PR build whose files hash differently is refused, with the files listed. `Superbuild.cmake`, presets and option shims aren't hashed, since they're mostly inner-build plumbing. Set `EXTERNALS_FROM_IGNORE_CHANGES=ON` to downgrade the refusal to a warning.
 - **Refreshing:** a refresh rewrites the manifest, and each PR build re-runs the check on its next build. Don't build PRs during a refresh. If older PRs still need the old externals, refresh into a new directory and keep the old one until they rebase.
 - **Absolute paths:** the externals are used in place, so don't move or delete that build while others depend on it.
