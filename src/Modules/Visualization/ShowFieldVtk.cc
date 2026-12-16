@@ -32,7 +32,7 @@
 #include <Core/Datatypes/VTK/VtkGeometry.h>
 #include <Core/Datatypes/ColorMap.h>
 #include <Core/Datatypes/Legacy/Field/Field.h>
-#include <Core/Datatypes/VTK/VtkGeometry.h>
+#include <Core/Datatypes/Feedback.h>
 #include <Core/Algorithms/Base/AlgorithmVariableNames.h>
 
 #ifdef BUILD_Modules_Visualization
@@ -42,9 +42,13 @@
 #endif
 
 using namespace SCIRun;
-using namespace Dataflow::Networks;
+using namespace Modules;
 using namespace Modules::Visualization;
 using namespace Core;
+using namespace Datatypes;
+using namespace Thread;
+using namespace Dataflow::Networks;
+using namespace Algorithms;
 using namespace Core::Algorithms;
 using namespace Core::Geometry;
 using namespace VtkVisualization;
@@ -58,13 +62,30 @@ void ShowFieldVtk::setStateDefaults()
   setStateDoubleFromAlgo(Parameters::DefaultColorG);
   setStateDoubleFromAlgo(Parameters::DefaultColorB);
   setStateDoubleFromAlgo(Parameters::DefaultColorA);
-  setStateDoubleFromAlgo(Parameters::Radius);
+  setStateDoubleFromAlgo(Parameters::NodeRadius);
+  setStateIntFromAlgo(Parameters::NodeResolution);
+  setStateDoubleFromAlgo(Parameters::EdgeRadius);
+  setStateIntFromAlgo(Parameters::EdgeResolution);
   setStateBoolFromAlgo(Parameters::UseNormals);
   setStateBoolFromAlgo(Parameters::ShowNodes);
   setStateBoolFromAlgo(Parameters::ShowFaces);
+  setStateBoolFromAlgo(Parameters::ShowAllFaces);
   setStateBoolFromAlgo(Parameters::ShowEdges);
   setStateBoolFromAlgo(Parameters::ShowVolume);
+  setStateBoolFromAlgo(Parameters::ShowDataValues);
+  setStateBoolFromAlgo(Parameters::ShowNodeIndices);
+  setStateBoolFromAlgo(Parameters::ShowEdgeIndices);
+  setStateBoolFromAlgo(Parameters::ShowFaceIndices);
+  setStateBoolFromAlgo(Parameters::ShowCellIndices);
+  setStateBoolFromAlgo(Parameters::ShowCoordinates);
   setStateIntFromAlgo(Parameters::ModuleID);
+  setStateIntFromAlgo(Parameters::NodesColoring);
+  setStateIntFromAlgo(Parameters::EdgesColoring);
+  setStateIntFromAlgo(Parameters::FacesColoring);
+  setStateIntFromAlgo(Parameters::VolumeColoring);
+  setStateIntFromAlgo(Parameters::TextColoring);
+  setStateStringFromAlgo(Parameters::TextColor);
+  setStateIntFromAlgo(Parameters::TextSize);
 }
 
 ShowFieldVtk::ShowFieldVtk() : Module(staticInfo_)
@@ -90,12 +111,29 @@ void ShowFieldVtk::execute()
     setAlgoDoubleFromState(Parameters::DefaultColorG);
     setAlgoDoubleFromState(Parameters::DefaultColorB);
     setAlgoDoubleFromState(Parameters::DefaultColorA);
-    setAlgoDoubleFromState(Parameters::Radius);
+    setAlgoDoubleFromState(Parameters::NodeRadius);
+    setAlgoIntFromState(Parameters::NodeResolution);
+    setAlgoDoubleFromState(Parameters::EdgeRadius);
+    setAlgoIntFromState(Parameters::EdgeResolution);
     setAlgoBoolFromState(Parameters::UseNormals);
     setAlgoBoolFromState(Parameters::ShowNodes);
     setAlgoBoolFromState(Parameters::ShowFaces);
+    setAlgoBoolFromState(Parameters::ShowAllFaces);
     setAlgoBoolFromState(Parameters::ShowEdges);
     setAlgoBoolFromState(Parameters::ShowVolume);
+    setAlgoBoolFromState(Parameters::ShowDataValues);
+    setAlgoBoolFromState(Parameters::ShowNodeIndices);
+    setAlgoBoolFromState(Parameters::ShowEdgeIndices);
+    setAlgoBoolFromState(Parameters::ShowFaceIndices);
+    setAlgoBoolFromState(Parameters::ShowCellIndices);
+    setAlgoBoolFromState(Parameters::ShowCoordinates);
+    setAlgoIntFromState(Parameters::NodesColoring);
+    setAlgoIntFromState(Parameters::EdgesColoring);
+    setAlgoIntFromState(Parameters::FacesColoring);
+    setAlgoIntFromState(Parameters::VolumeColoring);
+    setAlgoIntFromState(Parameters::TextColoring);
+    setAlgoStringFromState(Parameters::TextColor);
+    setAlgoIntFromState(Parameters::TextSize);
 
     // this is mostly for user feedback for now.
     auto state = get_state();
@@ -114,5 +152,22 @@ void ShowFieldVtk::execute()
 
     auto output = algo().run(withInputData((Field, field)(ColorMapObject, optionalAlgoInput(colorMap))));
     sendOutputFromAlgorithm(SceneGraph, output);
+  }
+}
+
+void ShowFieldVtk::processMeshComponentSelection(const ModuleFeedback& var)
+{
+  try
+  {
+    auto sel = dynamic_cast<const MeshComponentSelectionFeedback&>(var);
+    if (sel.moduleId == Module::id().id_)
+    {
+      get_state()->setValue(Name("Show" + sel.component), sel.selected);
+      enqueueExecuteAgain(false);
+    }
+  }
+  catch (std::bad_cast&)
+  {
+    // ignore
   }
 }
