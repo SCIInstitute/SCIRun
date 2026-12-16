@@ -71,6 +71,20 @@ public:
       std::vector<float> range;
     };
 
+    struct TextLabel
+    {
+      Geometry::Point position;
+      std::string text;
+      double scalar{1.0};
+    };
+
+    struct TextStyle
+    {
+      float color[3]{1.f, 1.f, 1.f};
+      double size{12.0};
+      std::string font{"Arial"};
+    };
+
     VtkGeometryObject() = default;
     VtkGeometryObject(const GeometryIDGenerator& idGenerator, const std::string& tag);
     VtkGeometryObject(const VtkGeometryObject& other) = delete;
@@ -84,16 +98,19 @@ public:
     void changeID() { ++idIncrement_; }
 
     std::string dynamic_type_name() const override { return "VtkGeometryObject"; }
-    
+
 #ifdef WITH_VTK
     vtkSmartPointer<vtkDataObject> dataObject;
 #endif
+    std::vector<TextLabel> textLabels;
+    TextStyle textStyle;
 
     GeometryType type{GeometryType::NO_TYPE};
 
     Material material;
     TransferFunc tfn;
     double radius{1.0};
+    int resolution{10};
 
     Core::Geometry::BBox box;
 
