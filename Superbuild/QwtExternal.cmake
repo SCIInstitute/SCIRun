@@ -54,6 +54,11 @@ set(QWT_LIBRARY_DIR  "${_qwt_inst}/lib")
 # Qt discovery hints (optional)
 # ----------------------------
 set(_qwt_extra_cmake_args "")
+# Qt6_DIR alone is not enough for Qt 6.3: its Tools sub-packages are only
+# found through CMAKE_PREFIX_PATH (see Superbuild.cmake).
+if(Qt_PATH)
+  list(APPEND _qwt_extra_cmake_args "-DCMAKE_PREFIX_PATH=${Qt_PATH}")
+endif()
 if(DEFINED Qt6_DIR)
   list(APPEND _qwt_extra_cmake_args "-DQt6_DIR=${Qt6_DIR}")
 endif()
@@ -94,6 +99,7 @@ ExternalProject_Add(Qwt_external
     -DCMAKE_INSTALL_PREFIX=${_qwt_inst}
     -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
     -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+    -DCMAKE_OSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}
     ${_qwt_extra_cmake_args}
 
   # For pinned tags, skip update step entirely to avoid running git in a non-git tree

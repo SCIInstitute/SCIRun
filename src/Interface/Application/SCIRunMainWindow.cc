@@ -55,7 +55,7 @@
 #include <Dataflow/Serialization/Network/Importer/NetworkIO.h>
 #include <chrono>
 
-#ifdef BUILD_WITH_PYTHON
+#ifdef WITH_PYTHON
 #include <Interface/Application/PythonConsoleWidget.h>
 #include <Core/Python/PythonInterpreter.h>
 #endif
@@ -70,19 +70,22 @@ using namespace SCIRun::Core::Logging;
 using namespace SCIRun::Core;
 using namespace SCIRun::Core::Algorithms;
 
+// #2484: Qt6 on Windows and Linux recreates a top-level's native window the first time a
+// QOpenGLWidget child appears, so adding a ViewScene made the whole app vanish briefly.
+// A hidden GL child created up front moves that recreation to before the window is shown.
+void SCIRunMainWindow::primeOpenGLSurface()
+{
+#if defined(Q_OS_WIN) || defined(Q_OS_LINUX)
+  auto dummy = new QOpenGLWidget(this);
+  dummy->setFixedSize(1, 1);
+  dummy->hide();
+#endif
+}
+
 SCIRunMainWindow::SCIRunMainWindow()
 {
   setupUi(this);
-
-  QOpenGLWidget* dummy = new QOpenGLWidget(this);
-  dummy->setFixedSize(1, 1);
-
-  if (centralWidget() && centralWidget()->layout())
-  {
-    centralWidget()->layout()->addWidget(dummy);
-  }
-
-  dummy->hide();
+  primeOpenGLSurface();
 
   builder_ = makeShared<NetworkEditorBuilder>(this);
   //dockManager_ = new DockManager(dockSpace_, this);
@@ -228,7 +231,7 @@ SCIRunMainWindow::SCIRunMainWindow()
   connect(actionReset_Window_Layout, &QAction::triggered, this, &SCIRunMainWindow::resetWindowLayout);
   connect(actionToggleFullScreenMode_, &QAction::triggered, this, &SCIRunMainWindow::toggleFullScreen);
 
-#ifndef BUILD_WITH_PYTHON
+#ifndef WITH_PYTHON
   actionRunScript_->setEnabled(false);
 #endif
 
@@ -365,7 +368,7 @@ SCIRunMainWindow::SCIRunMainWindow()
   setupDockToggleViewAction(triggeredEventsWindow_, "Ctrl+Shift+E");
   setupDockToggleViewAction(tagManagerWindow_, "Ctrl+Shift+T");
   setupDockToggleViewAction(macroEditor_, "Ctrl+Shift+X");
-  #ifdef BUILD_WITH_PYTHON
+  #ifdef WITH_PYTHON
   setupDockToggleViewAction(pythonConsole_, "Ctrl+Shift+Y");
   #endif
 

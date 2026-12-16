@@ -47,11 +47,17 @@ namespace Datatypes
     TRI_SURFACE,
     QUAD_SURFACE,
     STRUCTURED_VOLUME,
+    VOLUME_FACES,
     UNSTRUCTURED_VOLUME,
     SPHERE,
     CYLINDER,
     EDGE,
     STREAMLINE,
+    TEXT_LABELS,
+    NODE_LABELS,
+    EDGE_LABELS,
+    FACE_LABELS,
+    CELL_LABELS
   };
 
   using GeomList = std::set<GeometryBaseHandle>;
@@ -154,7 +160,10 @@ namespace Datatypes
     std::vector<OsprayGeometryObjectHandle> objs_;
   };
 
-}}}
+
+}
+}
+}
 
 
 #endif

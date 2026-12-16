@@ -9,7 +9,7 @@
     and installing missing prerequisites (Git, CMake, Visual Studio Build Tools, Qt).
 
     WHAT IT DOES
-      1. Checks for Git, CMake 3.20+, Visual Studio C++ Build Tools, and Qt
+      1. Checks for Git, CMake 3.21+, Visual Studio C++ Build Tools, and Qt
       2. Offers to download and install anything missing (internet required)
       3. Configures the Superbuild with CMake
       4. Compiles SCIRun and all its dependencies
@@ -32,8 +32,9 @@
 .PARAMETER BuildVerbose
     Show full compiler command lines during the build.
 
-.PARAMETER WithTetgen
-    Include the Tetgen mesh generation library (GPL license).
+.PARAMETER WithoutTetgen
+    Exclude the Tetgen mesh generation library. Tetgen is GPL-licensed and
+    included by default, matching the Superbuild's default.
     See https://tetgen.org for license details.
 
 .PARAMETER Headless
@@ -53,22 +54,21 @@
 .PARAMETER QtPath
     Path to the Qt msvc directory containing 'lib' and 'bin' subdirectories.
     Example: -QtPath "C:\Qt\5.15.2\msvc2019_64"
-    If omitted, common locations are searched automatically.
+    If omitted, the build directory's current Qt is reused; otherwise common
+    locations are searched for an installed Qt.
 
 .PARAMETER Qt5
-    Use Qt 5 (version 5.15.2). This is the default; the flag is a convenient
-    shorthand when you want to be explicit or switch back from -Qt6.
+    Use an installed Qt 5. Without any Qt option, Qt 5.15.2 is preferred, then
+    the newest Qt found.
 
 .PARAMETER Qt6
-    Use Qt 6 (version 6.3.1). Qt 6 has a more modern OpenGL stack and is the
-    direction Qt development is heading, but is less battle-tested with SCIRun.
-    Overrides -QtVersion if both are supplied.
+    Use an installed Qt 6: 6.3.1 if present, then the newest found. Qt 6 has a
+    more modern OpenGL stack and is the direction Qt development is heading, but
+    is less battle-tested with SCIRun.
 
 .PARAMETER QtVersion
-    Exact Qt version string to download if Qt is not already installed.
-    Default: 5.15.2  (or 6.3.1 when -Qt6 is given)
-    Supported values: 5.12.8  5.15.2  6.3.1
-    Use -Qt5 / -Qt6 for the common case; -QtVersion for fine-grained control.
+    Exact Qt version to use; the script offers to download it if missing.
+    Not needed with -QtPath: the version is read from that directory.
 
 .PARAMETER BuildDir
     Directory for build files. Relative paths are resolved from the repo root.
@@ -83,6 +83,19 @@
     already be 40-60 characters deep).
 
     Example: -BuildDir "C:\SR"
+
+.PARAMETER ExternalsFrom
+    Build directory of an existing, fully built Superbuild. Its externals
+    (Boost, Python, Qwt, ...) are reused and only SCIRun itself is compiled.
+    -Debug, -Headless, -WithoutTetgen, -QtPath and the Qt version default to
+    that build's settings; CMake stops with an error if one given here differs.
+    -Debug/-Release must match a configuration that build finished: MSVC cannot
+    mix runtimes, so the script stops if it doesn't.
+    Example: -ExternalsFrom "C:\SR" -BuildDir "C:\SR-pr123"
+
+.PARAMETER ExternalsOnly
+    Build the externals but not SCIRun itself, e.g. to create or refresh a
+    shared externals build that other builds use through -ExternalsFrom.
 
 .PARAMETER Jobs
     Number of parallel compile jobs. Default: number of logical CPU cores.
@@ -125,13 +138,17 @@
 .EXAMPLE
     .\build.ps1 -Headless
     Build without any GUI; no Qt required.
+
+.EXAMPLE
+    .\build.ps1 -ExternalsFrom "C:\SR" -BuildDir "C:\SR-pr123"
+    Build this checkout against the externals already built in C:\SR.
 #>
 
 param(
     [switch]$Debug,
     [switch]$Release,
     [switch]$BuildVerbose,
-    [switch]$WithTetgen,
+    [switch]$WithoutTetgen,
     [switch]$Headless,
     [switch]$Documentation,
     [string]$CMakePath    = "",
@@ -141,6 +158,8 @@ param(
     [switch]$Qt6,
     [string]$QtVersion    = "",
     [string]$BuildDir     = "",
+    [string]$ExternalsFrom = "",
+    [switch]$ExternalsOnly,
     [int]$Jobs            = 0,
     [switch]$InstallPrereqs,
     [switch]$SkipVSInstall,
@@ -153,16 +172,20 @@ $ErrorActionPreference = "Stop"
 
 # --- Constants ---
 
-$MIN_CMAKE_VERSION   = [Version]"3.20.0"
+$MIN_CMAKE_VERSION   = [Version]"3.21.0"
 $DL_CMAKE_VERSION    = "3.31.4"
 $DL_CMAKE_URL        = "https://github.com/Kitware/CMake/releases/download/v$DL_CMAKE_VERSION/cmake-$DL_CMAKE_VERSION-windows-x86_64.msi"
 $DL_VS_BUILDTOOLS_URL = "https://aka.ms/vs/17/release/vs_buildtools.exe"
 $DL_GIT_URL          = "https://github.com/git-for-windows/git/releases/download/v2.47.1.windows.1/Git-2.47.1-64-bit.exe"
 
+$QT_ROOTS            = @("C:\Qt", "D:\Qt", "$env:USERPROFILE\Qt",
+                         "$env:ProgramFiles\Qt", "${env:ProgramFiles(x86)}\Qt")
+
 # Script-level mutable state (avoids passing refs everywhere)
 $script:cmakeBin    = "cmake"
 $script:vsGenerator = ""
 $script:qtFoundPath = ""
+$script:externalsDir = ""
 
 # --- Console helpers ---
 
@@ -197,8 +220,8 @@ function Exit-WithError([string]$msg) {
 function Confirm-Install([string]$prompt) {
     if ($InstallPrereqs) { return $true }
     Write-Host ""
-    $answer = Read-Host "    $prompt [Y/n]"
-    return ($answer -eq "" -or $answer -match "^[Yy]")
+    $answer = Read-Host "    $prompt [y/N]"
+    return ($answer -match "^[Yy]")
 }
 
 function Test-IsAdmin {
@@ -215,11 +238,26 @@ function Enable-TLS12 {
 function Invoke-Download([string]$url, [string]$dest, [string]$label) {
     Enable-TLS12
     Write-Info "Downloading $label..."
-    try {
-        Invoke-WebRequest -Uri $url -OutFile $dest -UseBasicParsing
-    } catch {
-        Exit-WithError "Download failed for $label.`n    URL: $url`n    Error: $_"
+    # These come from github.com and friends, which serve the odd 504; a prereq
+    # installer is not worth failing a 90-minute build over. Retry rather than
+    # abort, as the CI workflows do for apt (#2731).
+    $attempts = 3
+    for ($i = 1; $i -le $attempts; $i++) {
+        try {
+            Invoke-WebRequest -Uri $url -OutFile $dest -UseBasicParsing
+            return
+        } catch {
+            $err = $_
+            # A failed attempt can leave a truncated file that the next one would
+            # otherwise be asked to append to or that a caller might install.
+            if (Test-Path $dest) { Remove-Item $dest -Force -ErrorAction SilentlyContinue }
+            if ($i -lt $attempts) {
+                Write-Info "Download of $label failed (attempt $i of $attempts); retrying..."
+                Start-Sleep -Seconds ($i * 5)
+            }
+        }
     }
+    Exit-WithError "Download failed for $label after $attempts attempts.`n    URL: $url`n    Error: $err"
 }
 
 function Sync-EnvPath {
@@ -296,9 +334,7 @@ function Find-Qt([string]$version) {
     if ($QtPath -ne "" -and (Test-Path $QtPath)) { return $QtPath }
 
     $variants  = @("msvc2022_64", "msvc2019_64")
-    $roots     = @("C:\Qt", "D:\Qt", "$env:USERPROFILE\Qt",
-                   "$env:ProgramFiles\Qt", "${env:ProgramFiles(x86)}\Qt")
-    foreach ($root in $roots) {
+    foreach ($root in $QT_ROOTS) {
         foreach ($vc in $variants) {
             $candidate = "$root\$version\$vc"
             # A valid Qt install has a cmake directory under lib/
@@ -306,6 +342,41 @@ function Find-Qt([string]$version) {
         }
     }
     return $null
+}
+
+# Version of the Qt installed at $path, or $null if there isn't one.
+function Get-QtVersionAt([string]$path) {
+    foreach ($file in @("Qt6\Qt6ConfigVersionImpl.cmake", "Qt6\Qt6ConfigVersion.cmake",
+                        "Qt5\Qt5ConfigVersion.cmake")) {
+        $file = "$path\lib\cmake\$file"
+        if (-not (Test-Path $file)) { continue }
+        $m = Select-String -Path $file -Pattern 'PACKAGE_VERSION "?(\d+\.\d+\.\d+)' | Select-Object -First 1
+        if ($m) { return $m.Matches[0].Groups[1].Value }
+    }
+    return $null
+}
+
+# Installed Qt to use when none was named: $preferred if present, else the newest
+# usable one, optionally limited to one major version. $null if there is none.
+function Find-InstalledQt([string]$preferred, [string]$major) {
+    # Qt built with MSVC 2022 doesn't link with the older VS 2019 toolset.
+    $variants = if ("$(@(Get-VSInfo)[0])" -like "*2019*") { @("msvc2019_64") } else { @("msvc2022_64", "msvc2019_64") }
+    $found = foreach ($root in ($QT_ROOTS | Where-Object { Test-Path $_ })) {
+        Get-ChildItem $root -Directory |
+            Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' } | ForEach-Object {
+                foreach ($vc in $variants) {
+                    $path = Join-Path $_.FullName $vc
+                    $version = Get-QtVersionAt $path
+                    if ($version) { [PSCustomObject]@{ Path = $path; Version = [Version]$version }; break }
+                }
+            }
+    }
+    # 6.0 - 6.2 are older than SCIRun supports.
+    $found | Where-Object { ($major -eq "" -or $_.Version.Major -eq $major) -and
+                            $_.Version -ge [Version]"5.15.0" -and
+                            -not ($_.Version.Major -eq 6 -and $_.Version.Minor -lt 3) } |
+        Sort-Object { $_.Version -eq [Version]$preferred }, Version -Descending |
+        Select-Object -First 1
 }
 
 function Get-PythonBin {
@@ -319,6 +390,26 @@ function Get-PythonBin {
         }
     }
     return $null
+}
+
+function Get-CacheValue([string]$dir, [string]$name) {
+    if (-not (Test-Path "$dir\CMakeCache.txt")) { return "" }
+    $m = Select-String -Path "$dir\CMakeCache.txt" -Pattern "^$([regex]::Escape($name)):[A-Z]+=(.*)$" |
+            Select-Object -First 1
+    if ($m) { return $m.Matches[0].Groups[1].Value } else { return "" }
+}
+
+# Configurations in which every external of a Superbuild finished. Visual Studio
+# keeps ExternalProject stamps per configuration; "done" is the last one.
+# SCIRun itself is skipped: -ExternalsOnly never finishes it.
+function Get-ExternalsConfig([string]$dir) {
+    $stamps = @(Get-ChildItem "$dir\Externals\Stamp" -Directory -ErrorAction SilentlyContinue |
+                Where-Object Name -ne "SCIRun_external")
+    if ($stamps.Count -eq 0) { return }
+    foreach ($config in @("Release", "Debug")) {
+        $missing = @($stamps | Where-Object { -not (Test-Path "$($_.FullName)\$config\$($_.Name)-done") })
+        if ($missing.Count -eq 0) { $config }
+    }
 }
 
 # --- Installation helpers ---
@@ -558,11 +649,15 @@ function Invoke-Configure([string]$buildDir, [string]$sourceDir, [string]$buildT
         "-A", "x64",
         "-DCMAKE_BUILD_TYPE:STRING=$buildType",
         "-DCMAKE_VERBOSE_MAKEFILE:BOOL=$(if ($BuildVerbose) {'ON'} else {'OFF'})",
-        "-DBUILD_HEADLESS:BOOL=$(if ($Headless) {'ON'} else {'OFF'})",
-        "-DWITH_TETGEN:BOOL=$(if ($WithTetgen) {'ON'} else {'OFF'})",
+        "-DWITH_GUI:BOOL=$(if ($Headless) {'OFF'} else {'ON'})",
+        "-DWITH_TETGEN:BOOL=$(if ($WithoutTetgen) {'OFF'} else {'ON'})",
         "-DBUILD_DOCUMENTATION:BOOL=$(if ($Documentation) {'ON'} else {'OFF'})",
         "-DSCIRUN_QT_MIN_VERSION:STRING=$QtVersion"
     )
+
+    if ($script:externalsDir -ne "") {
+        $cmakeParams += "-DEXTERNALS_FROM:PATH=$($script:externalsDir)"
+    }
 
     if (-not $Headless -and $script:qtFoundPath -ne "") {
         $cmakeParams += "-DQt_PATH:PATH=$($script:qtFoundPath)"
@@ -604,6 +699,7 @@ function Invoke-Build([string]$buildDir, [string]$buildType, [int]$jobs) {
         "--parallel", "$jobs"
     )
     if ($BuildVerbose) { $buildParams += "--verbose" }
+    if ($ExternalsOnly) { $buildParams += @("--target", "SCIRun_external-configure") }
 
     Write-Info "cmake $buildParams"
     Write-Host ""
@@ -630,63 +726,63 @@ function Copy-RuntimeDLL([string]$buildDir, [string]$buildType) {
         return
     }
 
-    # Prefer windeployqt -- it resolves the full transitive Qt dependency graph.
     if ($script:qtFoundPath -ne "") {
-        $wdq = "$($script:qtFoundPath)\bin\windeployqt.exe"
-        if (Test-Path $wdq) {
-            $exe = "$outputDir\SCIRun.exe"
-            if (Test-Path $exe) {
-                Write-Info "Running windeployqt..."
-                & $wdq "--$($buildType.ToLower())" "$exe"
-                if ($LASTEXITCODE -eq 0) {
-                    Write-OK "Qt DLLs deployed via windeployqt."
-                } else {
-                    Write-Warn "windeployqt returned $LASTEXITCODE. Qt DLLs may be incomplete."
-                }
+        $qtBin = "$($script:qtFoundPath)\bin"
+        $wdq   = "$qtBin\windeployqt.exe"
+        # windeployqt rejects SCIRun.exe ("not a Qt executable"): Qt only arrives
+        # through Interface_Application.dll, so deploy from that instead.
+        $qtEntry = "$outputDir\Interface_Application.dll"
+        if ((Test-Path $wdq) -and (Test-Path $qtEntry)) {
+            Write-Info "Running windeployqt on Interface_Application.dll..."
+            & $wdq "--$($buildType.ToLower())" --no-translations --no-compiler-runtime --dir $outputDir $qtEntry | Out-Null
+            if ($LASTEXITCODE -eq 0) {
+                Write-OK "Qt DLLs and plugins deployed via windeployqt."
             } else {
-                Write-Warn "SCIRun.exe not found at $exe -- skipping windeployqt."
+                Write-Warn "windeployqt returned $LASTEXITCODE. Qt DLLs may be incomplete."
             }
         } else {
-            # Manual fallback: copy known Qt DLLs and the platforms plugin
-            Write-Info "windeployqt not found; copying Qt DLLs manually..."
-            $qtBin = "$($script:qtFoundPath)\bin"
-            $major = $QtVersion.Split(".")[0]
-            $dlls  = @("Qt${major}Core", "Qt${major}Gui", "Qt${major}Network",
-                       "Qt${major}OpenGL", "Qt${major}PrintSupport", "Qt${major}Svg",
-                       "Qt${major}Widgets", "Qt${major}Concurrent")
-            foreach ($dll in $dlls) {
-                $src = "$qtBin\$dll.dll"
-                if (Test-Path $src) {
-                    Copy-Item $src $outputDir -Force
-                    Write-Info "  Copied $dll.dll"
-                } else {
-                    Write-Warn "  Not found: $src"
-                }
-            }
-
-            # Qt platform plugin (qwindows.dll) -- required at startup
+            Write-Info "windeployqt or Interface_Application.dll not found; copying Qt manually..."
             $platformsDst = "$outputDir\platforms"
-            if (-not (Test-Path $platformsDst)) {
-                New-Item -ItemType Directory -Path $platformsDst | Out-Null
-            }
+            New-Item -ItemType Directory -Path $platformsDst -Force | Out-Null
             $platformsSrc = "$($script:qtFoundPath)\plugins\platforms"
             if (Test-Path $platformsSrc) {
                 Copy-Item "$platformsSrc\*" $platformsDst -Recurse -Force
                 Write-OK "Qt platform plugins copied."
             }
         }
+
+        # Top up any Qt module the binaries import that windeployqt didn't pick up
+        # (or all of them, on the manual path). Repeat so Qt-to-Qt imports
+        # (OpenGLWidgets -> OpenGL) are followed too.
+        do {
+            $copied = 0
+            $qtImports = Get-ChildItem -Path "$outputDir\*" -Include *.dll, *.exe -File |
+                ForEach-Object { [regex]::Matches([IO.File]::ReadAllText($_.FullName, [Text.Encoding]::ASCII), 'Qt\d\w+\.dll') } |
+                ForEach-Object Value | Sort-Object -Unique
+            foreach ($dll in $qtImports) {
+                if (-not (Test-Path "$outputDir\$dll") -and (Test-Path "$qtBin\$dll")) {
+                    Copy-Item "$qtBin\$dll" $outputDir -Force
+                    Write-Info "  Copied $dll"
+                    $copied++
+                }
+            }
+        } while ($copied -gt 0)
     }
 
+    $extRoot = if ($script:externalsDir -ne "") { $script:externalsDir } else { $buildDir }
+
     # Qwt (SCIRun's plotting library, built by the Superbuild)
-    $qwtDll = "$buildDir\Externals\Build\Qwt_external\src\$buildType\qwt.dll"
+    $qwtDll = "$extRoot\Externals\Build\Qwt_external\src\$buildType\qwt.dll"
     if (Test-Path $qwtDll) {
         Copy-Item $qwtDll $outputDir -Force
         Write-OK "Copied qwt.dll"
     }
 
-    # Python DLL -- version varies, search with a wildcard
-    $pythonDlls = Get-ChildItem "$buildDir\Externals\Source\Python_external\PCbuild\amd64\python3*.dll" `
-                    -ErrorAction SilentlyContinue
+    # Python DLL -- version varies, search with a wildcard. PCbuild holds both
+    # flavors; take only the _d ones for Debug and only the plain ones otherwise.
+    $pythonDlls = Get-ChildItem "$extRoot\Externals\Source\Python_external\PCbuild\amd64\python3*.dll" `
+                    -ErrorAction SilentlyContinue |
+                  Where-Object { ($_.BaseName -like '*_d') -eq ($buildType -eq 'Debug') }
     foreach ($pdll in $pythonDlls) {
         Copy-Item $pdll.FullName $outputDir -Force
         Write-OK "Copied $($pdll.Name)"
@@ -736,28 +832,91 @@ if ($resolvedBuildDir.Length -gt 50) {
     Write-Host ""
 }
 
+if ($ExternalsOnly -and $ExternalsFrom -ne "") {
+    Exit-WithError "-ExternalsOnly and -ExternalsFrom cannot be combined."
+}
+
+# -ExternalsFrom: settings not given on this command line come from that build.
+if ($ExternalsFrom -ne "") {
+    $script:externalsDir = if ([IO.Path]::IsPathRooted($ExternalsFrom)) {
+        $ExternalsFrom
+    } else {
+        Join-Path $sourceDir $ExternalsFrom
+    }
+    $extCacheFile = Join-Path $script:externalsDir "CMakeCache.txt"
+    if (-not (Test-Path $extCacheFile)) {
+        Exit-WithError "-ExternalsFrom: no CMakeCache.txt in $($script:externalsDir). Point it at a built Superbuild directory."
+    }
+    function Get-ExtCacheValue([string]$name) { Get-CacheValue $script:externalsDir $name }
+    # CMAKE_BUILD_TYPE is unset when the externals were configured for Visual
+    # Studio without this script, so go by which configurations finished.
+    $extConfigs = @(Get-ExternalsConfig $script:externalsDir)
+    $extDefault = Get-ExtCacheValue "CMAKE_BUILD_TYPE"
+    if ($extConfigs.Count -gt 0 -and $extDefault -notin $extConfigs) { $extDefault = $extConfigs[0] }
+    if (-not $PSBoundParameters.ContainsKey('Debug') -and -not $PSBoundParameters.ContainsKey('Release')) {
+        $Debug = $extDefault -eq "Debug"
+    }
+    if (-not $PSBoundParameters.ContainsKey('Headless')) {
+        $Headless = (Get-ExtCacheValue "WITH_GUI") -match "^(OFF|FALSE|NO|0)$"
+    }
+    if (-not $PSBoundParameters.ContainsKey('WithoutTetgen')) {
+        $WithoutTetgen = (Get-ExtCacheValue "WITH_TETGEN") -match "^(OFF|FALSE|NO|0)$"
+    }
+    if ($QtPath -eq "") { $QtPath = Get-ExtCacheValue "Qt_PATH" }
+    if (-not ($Qt5 -or $Qt6) -and $QtVersion -eq "") { $QtVersion = Get-ExtCacheValue "SCIRUN_QT_MIN_VERSION" }
+}
+
 if ($Debug -and $Release) {
     Exit-WithError "Cannot specify both -Debug and -Release. Omit both for the default Release build."
 }
 $buildType = if ($Debug) { "Debug" } else { "Release" }
 
-# Resolve Qt version: -Qt6 / -Qt5 switches override -QtVersion; default is Qt 5.15.2
+if ($ExternalsFrom -ne "" -and $buildType -notin $extConfigs) {
+    if ($extConfigs.Count -gt 0) {
+        Exit-WithError "-ExternalsFrom: the externals in $($script:externalsDir) were built as $($extConfigs -join ', '), not $buildType.`n    Use -$($extConfigs[0]), or point -ExternalsFrom at a $buildType build."
+    }
+    # Only a warning: CMake itself refuses externals that never finished.
+    Write-Warn "Can't tell whether the externals in $($script:externalsDir) were built as Debug or Release."
+    Write-Warn "Assuming $buildType. If libraries are missing, try the other one (-Debug / -Release)."
+}
+
+if ($CMakePath -ne "" -and -not (Test-Path $CMakePath)) {
+    Exit-WithError "cmake not found at: $CMakePath`n    To pass options to CMake, use: -CMakeArgs `"-DNAME=VALUE`""
+}
+
+# Resolve Qt: a named path or version wins, then the one this build directory
+# already uses, then an installed one. Only a missing Qt is offered for download.
 if ($Qt5 -and $Qt6) {
     Exit-WithError "Cannot specify both -Qt5 and -Qt6. Pick one."
 }
-if ($Qt6) {
-    if ($QtVersion -ne "" -and $QtVersion -notlike "6.*") {
-        Exit-WithError "-Qt6 conflicts with -QtVersion $QtVersion (not a Qt 6 version).`n    Use -Qt6 alone, or -QtVersion 6.3.1 explicitly."
-    }
-    if ($QtVersion -eq "") { $QtVersion = "6.3.1" }
-} elseif ($Qt5) {
-    if ($QtVersion -ne "" -and $QtVersion -notlike "5.*") {
-        Exit-WithError "-Qt5 conflicts with -QtVersion $QtVersion (not a Qt 5 version).`n    Use -Qt5 alone, or -QtVersion 5.15.2 explicitly."
-    }
-    if ($QtVersion -eq "") { $QtVersion = "5.15.2" }
-} elseif ($QtVersion -eq "") {
-    $QtVersion = "5.15.2"
+$qtMajorWanted = if ($Qt6) { "6" } elseif ($Qt5) { "5" } else { "" }
+if ($qtMajorWanted -ne "" -and $QtVersion -ne "" -and $QtVersion -notlike "$qtMajorWanted.*") {
+    Exit-WithError "-Qt$qtMajorWanted conflicts with -QtVersion $QtVersion."
 }
+if (-not $Headless) {
+    if ($QtPath -eq "" -and $QtVersion -eq "" -and $qtMajorWanted -eq "") {
+        $cachedQt = Get-CacheValue $resolvedBuildDir "Qt_PATH"
+        if ($cachedQt -ne "" -and (Get-QtVersionAt $cachedQt)) { $QtPath = $cachedQt }
+    }
+    if ($QtPath -ne "") {
+        $foundVersion = Get-QtVersionAt $QtPath
+        if (-not $foundVersion) {
+            Exit-WithError "No Qt found at: $QtPath`n    Point -QtPath at the msvc directory that holds bin\ and lib\, e.g. C:\Qt\6.8.3\msvc2022_64"
+        }
+        $wanted = if ($QtVersion -ne "") { $QtVersion.Split(".")[0] } else { $qtMajorWanted }
+        if ($wanted -ne "" -and $foundVersion -notlike "$wanted.*") {
+            Exit-WithError "$QtPath holds Qt $foundVersion, but Qt $(if ($QtVersion -ne '') { $QtVersion } else { $wanted }) was requested."
+        }
+        if ($QtVersion -eq "") { $QtVersion = $foundVersion }
+    } elseif ($QtVersion -eq "") {
+        $installedQt = Find-InstalledQt $(if ($Qt6) { "6.3.1" } else { "5.15.2" }) $qtMajorWanted
+        if ($installedQt) {
+            $QtPath = $installedQt.Path
+            $QtVersion = "$($installedQt.Version)"
+        }
+    }
+}
+if ($QtVersion -eq "") { $QtVersion = if ($Qt6) { "6.3.1" } else { "5.15.2" } }
 
 $numJobs = if ($Jobs -gt 0) {
     $Jobs
@@ -773,7 +932,10 @@ Write-Host "  Build type   : $buildType" -ForegroundColor White
 Write-Host "  Parallel jobs: $numJobs" -ForegroundColor White
 Write-Host "  Qt version   : $QtVersion$(if ($Headless) {' (N/A -- headless build)'})" -ForegroundColor White
 Write-Host "  Headless     : $Headless" -ForegroundColor White
-Write-Host "  With Tetgen  : $WithTetgen" -ForegroundColor White
+Write-Host "  With Tetgen  : $(-not $WithoutTetgen)" -ForegroundColor White
+if ($script:externalsDir -ne "") {
+    Write-Host "  Externals    : reused from $($script:externalsDir)" -ForegroundColor White
+}
 Write-Host ""
 
 # Verify the Superbuild is where we expect it
@@ -828,7 +990,9 @@ Write-Host "  All prerequisites satisfied. Starting build..." -ForegroundColor G
 # Configure, build, deploy
 Invoke-Configure -buildDir $resolvedBuildDir -sourceDir $sourceDir -buildType $buildType
 Invoke-Build     -buildDir $resolvedBuildDir -buildType $buildType -jobs $numJobs
-Copy-RuntimeDLL  -buildDir $resolvedBuildDir -buildType $buildType
+if (-not $ExternalsOnly) {
+    Copy-RuntimeDLL -buildDir $resolvedBuildDir -buildType $buildType
+}
 
 # Done
 $bar = "=" * 70

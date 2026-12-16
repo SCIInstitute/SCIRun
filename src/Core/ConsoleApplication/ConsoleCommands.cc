@@ -61,7 +61,14 @@ namespace
 {
   void quietModulesIfNotVerbose()
   {
-    if (!Application::Instance().parameters()->verboseMode())
+    const auto& params = *Application::Instance().parameters();
+    if (params.verboseMode())
+      return;
+    // Module error text is the only diagnostic CI captures from a failed
+    // regression network (#2701), so keep errors on stdout there.
+    if (params.isRegressionMode())
+      DefaultModuleFactories::defaultLogger_.reset(new Logging::ErrorOnlyConsoleLogger);
+    else
       DefaultModuleFactories::defaultLogger_.reset(new Logging::NullLogger);
   }
 }
@@ -265,7 +272,7 @@ bool PrintModulesCommand::execute()
 
 bool InteractiveModeCommandConsole::execute()
 {
-#ifdef BUILD_WITH_PYTHON
+#ifdef WITH_PYTHON
   quietModulesIfNotVerbose();
   PythonInterpreter::Instance().importSCIRunLibrary();
   std::string line;
@@ -303,7 +310,7 @@ bool RunPythonScriptCommandConsole::execute()
   auto script = app.parameters()->pythonScriptFile();
   if (script)
   {
-#ifdef BUILD_WITH_PYTHON
+#ifdef WITH_PYTHON
     LOG_CONSOLE("RUNNING PYTHON SCRIPT: " << *script);
 
     app.controller()->clear();
