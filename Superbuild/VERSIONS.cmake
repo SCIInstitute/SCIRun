@@ -95,7 +95,7 @@ sci_dep_version(OSPRAY_GIT_TAG "scirun-pin-2026.07.27"     "OSPRay pin -> commit
 # GUI (Qt handled via find_package; Qwt built here)
 # -----------------------------------------------------------------------------
 sci_dep_version(QWT_GIT_URL         "https://github.com/CIBC-Internal/Qwt-cmake-wrapper.git" "Qwt cmake-wrapper repository")
-sci_dep_version(QWT_WRAPPER_GIT_TAG "v0.1.1"                                  "Qwt wrapper pinned tag")
+sci_dep_version(QWT_WRAPPER_GIT_TAG "2c659aa616070d61e987cb139abe47d93d229b51" "Qwt wrapper pin (v0.1.1 + release-tarball fetch; swap for v0.1.2 once tagged)")
 sci_dep_version(QWT_GIT_TAG         "v6.3.0"                                  "Qwt pinned tag")
 
 # -----------------------------------------------------------------------------
