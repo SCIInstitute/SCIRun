@@ -374,6 +374,30 @@ void VtkRenderer::saveScreenshot(const QString& filename)
   image_.save(filename);
 }
 
+void VtkRenderer::setAmbientValue(double value)
+{
+  shading_.ambient = value;
+  applyShading();
+}
+
+void VtkRenderer::setDiffuseValue(double value)
+{
+  shading_.diffuse = value;
+  applyShading();
+}
+
+void VtkRenderer::setSpecularValue(double value)
+{
+  shading_.specular = value;
+  applyShading();
+}
+
+void VtkRenderer::setShininessValue(double value)
+{
+  shading_.shininess = value;
+  applyShading();
+}
+
 glm::mat4 VtkRenderer::getWorldToProjection() const
 {
   if (!renderer_) return glm::mat4(1.0f);
@@ -964,7 +988,7 @@ void VtkRenderer::renderPolyData(vtkPolyData* poly, const VtkGeometryObjectHandl
   {
     mapper->ScalarVisibilityOff();
 
-    applyMaterial(actor, geo->material);
+    applyColor(actor, geo->material);
   }
 
   surfaceMappers_.push_back(mapper);
@@ -1018,12 +1042,10 @@ void VtkRenderer::renderUnstructuredGrid(vtkUnstructuredGrid* ugrid, const VtkGe
   {
     mapper->ScalarVisibilityOff();
 
-    applyMaterial(actor, geo->material);
+    applyColor(actor, geo->material);
   }
 
   actor->SetMapper(mapper);
-
-  applyMaterial(actor, geo->material);
 
   renderer_->AddActor(actor);
 
@@ -1141,7 +1163,7 @@ void VtkRenderer::renderCylinders(vtkPolyData* poly, const VtkGeometryObjectHand
   else
   {
     mapper->ScalarVisibilityOff();
-    applyMaterial(actor, geo->material);
+    applyColor(actor, geo->material);
   }
 
   surfaceMappers_.push_back(mapper);
@@ -1189,7 +1211,7 @@ void VtkRenderer::renderStreamlines(vtkPolyData* poly, const VtkGeometryObjectHa
   else
   {
     mapper->ScalarVisibilityOff();
-    applyMaterial(actor, geo->material);
+    applyColor(actor, geo->material);
   }
 
   surfaceMappers_.push_back(mapper);
@@ -1230,7 +1252,7 @@ void VtkRenderer::renderSpheres(vtkPolyData* poly, const VtkGeometryObjectHandle
   else
   {
     mapper->ScalarVisibilityOff();
-    applyMaterial(actor, geo->material);
+    applyColor(actor, geo->material);
   }
 
   surfaceMappers_.push_back(mapper);
@@ -1412,7 +1434,7 @@ void VtkRenderer::renderTextAsHierarchy(const Core::Datatypes::VtkGeometryObject
   renderer_->AddActor(actor);
 }
 
-void VtkRenderer::applyMaterial(vtkActor* actor, const VtkGeometryObject::Material& mat)
+void VtkRenderer::applyColor(vtkActor* actor, const VtkGeometryObject::Material& mat)
 {
   if (!actor) return;
 
@@ -1421,6 +1443,22 @@ void VtkRenderer::applyMaterial(vtkActor* actor, const VtkGeometryObject::Materi
   prop->SetColor(mat.color[0], mat.color[1], mat.color[2]);
 
   prop->SetOpacity(mat.opacity);
+}
+
+void VtkRenderer::applyShading()
+{
+  for (auto& actor : actors_)
+  {
+    if (!actor) continue;
+
+    auto prop = actor->GetProperty();
+
+    prop->SetAmbient(shading_.ambient);
+    prop->SetDiffuse(shading_.diffuse);
+    prop->SetSpecular(shading_.specular);
+    prop->SetSpecularPower(shading_.shininess);
+  }
+  renderFrame();
 }
 
 vtkSmartPointer<vtkLookupTable> VtkRenderer::createLookupTable(const VtkGeometryObject::TransferFunc& tfn, double range[2])

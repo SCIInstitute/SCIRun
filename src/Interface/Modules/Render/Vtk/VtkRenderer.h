@@ -105,6 +105,11 @@ public:
   void setSbProjLength(double length);
   //screenshot
   void saveScreenshot(const QString& filename);
+  //shading
+  void setAmbientValue(double value);
+  void setDiffuseValue(double value);
+  void setSpecularValue(double value);
+  void setShininessValue(double value);
 
   //Getters-----------------------------------------------------------------------------------------
   uint32_t width() {return width_;}
@@ -169,8 +174,9 @@ public:
   //----------------------------------------
   // Materials / transfer functions
   //----------------------------------------
-  void applyMaterial(vtkActor* actor, const Core::Datatypes::VtkGeometryObject::Material& mat);
+  void applyColor(vtkActor* actor, const Core::Datatypes::VtkGeometryObject::Material& mat);
   vtkSmartPointer<vtkLookupTable> createLookupTable(const Core::Datatypes::VtkGeometryObject::TransferFunc& tfn, double range[2]);
+  void applyShading();
 
   //----------------------------------------
   // Lighting
@@ -224,6 +230,9 @@ public:
 
   //bgcolor
   QColor bgColor_{QColor::fromRgbF(0.1, 0.2, 0.4)};
+
+  //shading
+  Core::Datatypes::VtkGeometryObject::Shading shading_{0.0f, 1.0f, 0.0f, 1.0f};
 
   //layers
   vtkSmartPointer<vtkCallbackCommand> cameraObserver_;

@@ -321,8 +321,6 @@ protected:
   void initializeClippingPlaneDisplay();
   void doClippingPlanes();
 
-  void setMaterialFactor(Render::MatFactor factor, double value);
-
   void setFog(Render::FogFactor factor, double value);
   void setFogColor(const glm::vec4& color);
 

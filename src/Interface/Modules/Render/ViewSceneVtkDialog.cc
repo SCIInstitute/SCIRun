@@ -1236,32 +1236,33 @@ void ViewSceneVtkDialog::toggleAllLights()
 void ViewSceneVtkDialog::setAmbientValue(double value)
 {
   state_->setValue(Parameters::Ambient, value);
-  setMaterialFactor(MatFactor::MAT_AMBIENT, value);
-  //updateAllGeometries();
+#ifdef WITH_VTK
+  renderer_->setAmbientValue(value);
+#endif
 }
 
 void ViewSceneVtkDialog::setDiffuseValue(double value)
 {
   state_->setValue(Parameters::Diffuse, value);
-  setMaterialFactor(MatFactor::MAT_DIFFUSE, value);
-  //updateAllGeometries();
+#ifdef WITH_VTK
+  renderer_->setDiffuseValue(value);
+#endif
 }
 
 void ViewSceneVtkDialog::setSpecularValue(double value)
 {
   state_->setValue(Parameters::Specular, value);
-  setMaterialFactor(MatFactor::MAT_SPECULAR, value);
-  //updateAllGeometries();
+#ifdef WITH_VTK
+  renderer_->setSpecularValue(value);
+#endif
 }
 
 void ViewSceneVtkDialog::setShininessValue(double value)
 {
-  const static int maxSpecExp = 40;
-  const static int minSpecExp = 1;
   state_->setValue(Parameters::Shine, value);
-  // taking square of value makes the ui a little more intuitive in my opinion
-  setMaterialFactor(MatFactor::MAT_SHINE, value * value * (maxSpecExp - minSpecExp) + minSpecExp);
-  //updateAllGeometries();
+#ifdef WITH_VTK
+  renderer_->setShininessValue(value);
+#endif
 }
 
 void ViewSceneVtkDialog::setFogOn(bool value)
@@ -1569,12 +1570,6 @@ void ViewSceneVtkDialog::lockMutex()
 }
 
 void ViewSceneVtkDialog::setLightColor() {
-}
-
-void ViewSceneVtkDialog::setMaterialFactor(MatFactor factor, double value)
-{
-  //auto spire = mSpire.lock();
-  //if (spire) spire->setMaterialFactor(factor, value);
 }
 
 void ViewSceneVtkDialog::setFog(FogFactor factor, double value)

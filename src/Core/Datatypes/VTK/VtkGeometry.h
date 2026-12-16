@@ -59,8 +59,16 @@ class SCISHARE VtkGeometryObject : public Datatype
 public:
     struct Material
     {
-    float color[3]{1.f, 1.f, 1.f};
-    float opacity{1.f};
+      float color[3]{1.f, 1.f, 1.f};
+      float opacity{1.f};
+    };
+
+    struct Shading
+    {
+      float ambient{0.0f};
+      float diffuse{1.0f};
+      float specular{0.0f};
+      float shininess{1.0f};
     };
 
     struct TransferFunc
@@ -108,6 +116,7 @@ public:
     GeometryType type{GeometryType::NO_TYPE};
 
     Material material;
+    Shading shading;
     TransferFunc tfn;
     double radius{1.0};
     int resolution{10};
