@@ -281,17 +281,17 @@ void ViewScene::fireTransientStateChangeSignalForGeomData()
 
 void ViewScene::portRemovedSlotImpl(const PortId& pid)
 {
-  auto loc = activeGeoms_.find(pid);
-  if (loc != activeGeoms_.end())
-    activeGeoms_.erase(loc);
-  updateTransientList();
+  {
+    auto lock = makeLoggedGuard(ViewSceneLockManager::get(get_state().get())->stateMutex().get(), "mutex1 -- portRemovedSlotImpl");
+    activeGeoms_.erase(pid);
+    updateTransientListLocked();
+  }
   fireTransientStateChangeSignalForGeomData();
 }
 
-void ViewScene::updateTransientList()
+// Caller holds stateMutex: activeGeoms_ is written from several upstream threads at once (#2898).
+void ViewScene::updateTransientListLocked()
 {
-  auto lock = makeLoggedGuard(ViewSceneLockManager::get(get_state().get())->stateMutex().get(), "mutex1 -- updateTransientList");
-
   const auto transient = get_state()->getTransientValue(Parameters::GeomData);
 
   auto geoms = transient_value_cast<GeomListPtr>(transient);
@@ -306,7 +306,7 @@ void ViewScene::updateTransientList()
   {
     auto geom = geomPair.second;
     geom->addToList(geom, *geoms);
-    LOG_DEBUG("updateTransientList added geom to state list: {}", geomPair.first.toString());
+    LOG_DEBUG("updateTransientListLocked added geom to state list: {}", geomPair.first.toString());
   }
 
   // Grab geometry inputs and pass them along in a transient value to the GUI
@@ -349,9 +349,10 @@ void ViewScene::asyncExecute(const PortId& pid, DatatypeHandle data)
     }
   }
 
+  auto lock = makeLoggedGuard(ViewSceneLockManager::get(get_state().get())->stateMutex().get(), "mutex1 -- asyncExecute");
   activeGeoms_[pid] = geom;
   LOG_DEBUG("asyncExecute added active geom to map: {}", pid.toString());
-  updateTransientList();
+  updateTransientListLocked();
 }
 
 void ViewScene::syncMeshComponentFlags(const std::string& connectedModuleId, ModuleStateHandle state)
