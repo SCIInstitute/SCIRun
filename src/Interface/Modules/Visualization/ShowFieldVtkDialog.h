@@ -45,6 +45,16 @@ public:
   ShowFieldVtkDialog(const std::string& name,
     SCIRun::Dataflow::Networks::ModuleStateHandle state,
     QWidget* parent = nullptr);
+
+protected:
+  void pullSpecial() override;
+private Q_SLOTS:
+  void push();
+  void pushColor();
+  void assignDefaultTextColor();
+
+private:
+  QColor defaultTextColor_;
 };
 
 }
