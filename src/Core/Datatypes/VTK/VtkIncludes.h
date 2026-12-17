@@ -79,6 +79,8 @@
 #include <vtkStringArray.h>
 #include <vtkPointSetToLabelHierarchy.h>
 #include <vtkLabelPlacementMapper.h>
+#include <vtkLight.h>
+#include <vtkLightCollection.h>
 #pragma pop_macro("INPUT_PORT")
 #endif
 

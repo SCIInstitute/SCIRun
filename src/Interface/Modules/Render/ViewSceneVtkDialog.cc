@@ -1184,30 +1184,33 @@ void ViewSceneVtkDialog::setLightColor(int index)
   const auto lightColor(lightControls_[index]->color());
 
   state_->setValue(lightColorKeys[index], ColorRGB(lightColor.redF(), lightColor.greenF(), lightColor.blueF()).toString());
-
-  //auto spire = mSpire.lock();
-  //if (spire) spire->setLightColor(index, lightColor.redF(), lightColor.greenF(), lightColor.blueF());
+#ifdef WITH_VTK
+  renderer_->setLightColor(index, lightColor.redF(), lightColor.greenF(), lightColor.blueF());
+#endif
 }
 
 void ViewSceneVtkDialog::setLightInclination(int index, int value)
 {
   state_->setValue(lightInclinationKeys[index], value);
-  //auto spire = mSpire.lock();
-  //spire->setLightInclination(index, toInclination(value));
+#ifdef WITH_VTK
+  renderer_->setLightInclination(index, toInclination(value));
+#endif
 }
 
 void ViewSceneVtkDialog::toggleLight(int index, bool value)
 {
   state_->setValue(lightOnKeys[index], value);
-  //auto spire = mSpire.lock();
-  //if (spire) spire->setLightOn(index, value);
+#ifdef WITH_VTK
+  renderer_->setLightOn(index, value);
+#endif
 }
 
 void ViewSceneVtkDialog::setLightAzimuth(int index, int value)
 {
   state_->setValue(lightAzimuthKeys[index], value);
-  //auto spire = mSpire.lock();
-  //spire->setLightAzimuth(index, toAzimuth(value));
+#ifdef WITH_VTK
+  renderer_->setLightAzimuth(index, toAzimuth(value));
+#endif
 }
 
 void ViewSceneVtkDialog::toggleAllLights()

@@ -110,6 +110,13 @@ public:
   void setDiffuseValue(double value);
   void setSpecularValue(double value);
   void setShininessValue(double value);
+  //----------------------------------------
+  // Lighting
+  //----------------------------------------
+  void setLightColor(int index, float r, float g, float b);
+  void setLightInclination(int index, float inclination);
+  void setLightOn(int index, bool value);
+  void setLightAzimuth(int index, float azimuth);
 
   //Getters-----------------------------------------------------------------------------------------
   uint32_t width() {return width_;}
@@ -181,8 +188,7 @@ public:
   //----------------------------------------
   // Lighting
   //----------------------------------------
-  void addDirectionalLight(glm::vec3 color, glm::vec3 direction);
-  void addAmbientLight(glm::vec3 color, float intensity);
+  void applyLighting();
 
   //clipping planes
   void rebuildClippingPlanes();
@@ -233,6 +239,20 @@ public:
 
   //shading
   Core::Datatypes::VtkGeometryObject::Shading shading_{0.0f, 1.0f, 0.0f, 1.0f};
+
+  //lights
+  struct LightState
+  {
+    bool on = false;
+    float r = 1.0f;
+    float g = 1.0f;
+    float b = 1.0f;
+    float inclination = 0.0f;  // Radians
+    float azimuth = 0.0f;      // Radians
+  };
+  static constexpr int NUM_LIGHTS = 4;
+  std::array<LightState, NUM_LIGHTS> lights_;
+  std::array<vtkSmartPointer<vtkLight>, NUM_LIGHTS> vtkLights_;
 
   //layers
   vtkSmartPointer<vtkCallbackCommand> cameraObserver_;

@@ -398,6 +398,46 @@ void VtkRenderer::setShininessValue(double value)
   applyShading();
 }
 
+void VtkRenderer::setLightColor(int index, float r, float g, float b)
+{
+  if (index < 0 || index >= NUM_LIGHTS) return;
+
+  auto& light = lights_[index];
+
+  light.r = r;
+  light.g = g;
+  light.b = b;
+
+  applyLighting();
+}
+
+void VtkRenderer::setLightInclination(int index, float inclination)
+{
+  if (index < 0 || index >= NUM_LIGHTS) return;
+
+  lights_[index].inclination = inclination;
+
+  applyLighting();
+}
+
+void VtkRenderer::setLightAzimuth(int index, float azimuth)
+{
+  if (index < 0 || index >= NUM_LIGHTS) return;
+
+  lights_[index].azimuth = azimuth;
+
+  applyLighting();
+}
+
+void VtkRenderer::setLightOn(int index, bool value)
+{
+  if (index < 0 || index >= NUM_LIGHTS) return;
+
+  lights_[index].on = value;
+
+  applyLighting();
+}
+
 glm::mat4 VtkRenderer::getWorldToProjection() const
 {
   if (!renderer_) return glm::mat4(1.0f);
@@ -886,6 +926,12 @@ void VtkRenderer::initialize()
   camera->AddObserver(vtkCommand::ModifiedEvent, cameraObserver_);
 
   overlayManager_->cameraChanged(camera);
+
+  //lighting
+  renderer_->AutomaticLightCreationOff();
+  renderer_->RemoveAllLights();
+  lights_[0].on = true;
+  applyLighting();
 
   initialized_ = true;
 }
@@ -1461,6 +1507,52 @@ void VtkRenderer::applyShading()
   renderFrame();
 }
 
+void VtkRenderer::applyLighting()
+{
+  if (!renderer_) return;
+
+  for (int i = 0; i < NUM_LIGHTS; ++i)
+  {
+    const auto& state = lights_[i];
+    auto& light = vtkLights_[i];
+
+    if (!light)
+    {
+      light = vtkSmartPointer<vtkLight>::New();
+
+      //if (i == 0)
+      //  light->SetLightTypeToHeadlight();
+      //else
+        light->SetLightTypeToCameraLight();
+
+      renderer_->AddLight(light);
+    }
+
+    light->SetSwitch(state.on ? 1 : 0);
+    light->SetColor(state.r, state.g, state.b);
+
+    //if (i > 0)
+    //{
+      // Convert spherical angles to a direction vector.
+      const double ci = std::cos(state.inclination);
+      const double si = std::sin(state.inclination);
+      const double ca = std::cos(state.azimuth);
+      const double sa = std::sin(state.azimuth);
+
+      const double x = ci * sa;
+      const double y = si;
+      const double z = ci * ca;
+
+      // Camera-relative directional light.
+      light->SetPositional(false);
+      light->SetPosition(x, y, z);
+      light->SetFocalPoint(0.0, 0.0, 0.0);
+    //}
+  }
+
+  renderFrame();
+}
+
 vtkSmartPointer<vtkLookupTable> VtkRenderer::createLookupTable(const VtkGeometryObject::TransferFunc& tfn, double range[2])
 {
   auto lut = vtkSmartPointer<vtkLookupTable>::New();
@@ -1491,9 +1583,5 @@ vtkSmartPointer<vtkLookupTable> VtkRenderer::createLookupTable(const VtkGeometry
 
   return lut;
 }
-
-void VtkRenderer::addDirectionalLight([[maybe_unused]] glm::vec3 color, [[maybe_unused]] glm::vec3 direction) {}
-
-void VtkRenderer::addAmbientLight([[maybe_unused]] glm::vec3 color, [[maybe_unused]] float intensity) {}
 
 #endif
