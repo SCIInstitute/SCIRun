@@ -52,7 +52,7 @@ class ModuleReplaceTests : public ModuleTest
 #ifdef BUILD_TESTING
 const int NUM_MODULES = 215;
 #else
-const int NUM_MODULES = 179;
+const int NUM_MODULES = 184;
 #endif
 const int NUM_ALGORITHMS = 101;
 
