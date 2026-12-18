@@ -198,6 +198,7 @@ public:
   //fog
   void applyFogToActor(vtkActor* actor);
   void applyFog();
+  void clearFog();
 
   //clipping planes
   void rebuildClippingPlanes();
@@ -216,6 +217,10 @@ public:
     }
   }
 
+  double ComputeSceneDiag();
+  double ComputeSceneCenterToEyeDistance();
+  std::array<double, 3> ComputeSceneCenter();
+
   bool initialized_ = false;
   bool first_update_ = true;
   vtkSmartPointer<vtkRenderer> renderer_;
@@ -233,6 +238,7 @@ public:
     std::vector<Core::Datatypes::VtkGeometryObject::TextLabel> sourceLabels;
   };
   TextHierarchyInfo textHierarchies_;
+  double bounds_[6];
 
   VtkCameraController cameraController_;
 

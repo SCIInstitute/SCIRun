@@ -182,7 +182,7 @@ void VtkRenderer::updateGeometries(const std::vector<VtkGeometryObjectHandle>& g
   }
 
   applyHighlight();
-
+  applyShading();
   applyFog();
 
   if (first_update_)
@@ -191,9 +191,8 @@ void VtkRenderer::updateGeometries(const std::vector<VtkGeometryObjectHandle>& g
     first_update_ = false;
   }
 
-  double bounds[6];
-  renderer_->ComputeVisiblePropBounds(bounds);
-  double diag = std::sqrt(std::pow(bounds[1] - bounds[0], 2) + std::pow(bounds[3] - bounds[2], 2) + std::pow(bounds[5] - bounds[4], 2));
+  renderer_->ComputeVisiblePropBounds(bounds_);
+  double diag = ComputeSceneDiag();
   cameraController_.setMinZoomDistance(static_cast<float>(diag * 0.01));
 }
 
@@ -766,18 +765,7 @@ void VtkRenderer::rebuildClippingPlanes()
 
   vtkClippingPlanes_.clear();
 
-  double bounds[6];
-  renderer_->ComputeVisiblePropBounds(bounds);
-
-  double sx = bounds[1] - bounds[0];
-  double sy = bounds[3] - bounds[2];
-  double sz = bounds[5] - bounds[4];
-
-  double cx = 0.5 * (bounds[0] + bounds[1]);
-  double cy = 0.5 * (bounds[2] + bounds[3]);
-  double cz = 0.5 * (bounds[4] + bounds[5]);
-
-  double sceneDiag = std::sqrt(sx * sx + sy * sy + sz * sz);
+  double sceneDiag = ComputeSceneDiag();
 
   for (const auto& clip : clippingPlanes_)
   {
@@ -815,6 +803,7 @@ void VtkRenderer::rebuildClippingPlanes()
 
     plane->SetNormal(nx, ny, nz);
 
+    auto [cx, cy, cz] = ComputeSceneCenter();
     plane->SetOrigin(cx + nx * worldD, cy + ny * worldD, cz + nz * worldD);
 
     vtkClippingPlanes_.push_back(plane);
@@ -1582,8 +1571,10 @@ void VtkRenderer::applyFogToActor(vtkActor* actor)
 
   shader->ClearAllFragmentShaderReplacements();
 
-  const double start = fog_.start;
-  const double end = std::max(fog_.end, start + 1e-6);
+  double diag = ComputeSceneDiag();
+  double dist = ComputeSceneCenterToEyeDistance() - diag / 2.0;
+  const double start = dist + fog_.start * diag;
+  const double end = dist + std::max(fog_.end, fog_.start + 1e-6) * diag;
   const double intensity = fog_.intensity;
 
   std::ostringstream fogCode;
@@ -1601,6 +1592,12 @@ void VtkRenderer::applyFogToActor(vtkActor* actor)
 
 void VtkRenderer::applyFog()
 {
+  if (fog_.intensity <= 0.0)
+  {
+    clearFog();
+    return;
+  }
+
   if (!renderer_) return;
 
   auto actors = renderer_->GetActors();
@@ -1609,6 +1606,24 @@ void VtkRenderer::applyFog()
   while (auto* actor = actors->GetNextActor())
   {
     applyFogToActor(actor);
+  }
+
+  renderFrame();
+}
+
+void VtkRenderer::clearFog()
+{
+  if (!renderer_) return;
+
+  auto actors = renderer_->GetActors();
+  actors->InitTraversal();
+
+  while (auto* actor = actors->GetNextActor())
+  {
+    auto* shader = actor->GetShaderProperty();
+    if (!shader) return;
+
+    shader->ClearAllFragmentShaderReplacements();
   }
 
   renderFrame();
@@ -1643,6 +1658,41 @@ vtkSmartPointer<vtkLookupTable> VtkRenderer::createLookupTable(const VtkGeometry
   lut->Build();
 
   return lut;
+}
+
+double VtkRenderer::ComputeSceneDiag()
+{
+  double sx = bounds_[1] - bounds_[0];
+  double sy = bounds_[3] - bounds_[2];
+  double sz = bounds_[5] - bounds_[4];
+
+  return std::sqrt(sx * sx + sy * sy + sz * sz);
+}
+
+double VtkRenderer::ComputeSceneCenterToEyeDistance()
+{
+  auto camera = renderer_->GetActiveCamera();
+
+  double pos[3];
+  camera->GetPosition(pos);
+
+  double focal[3];
+  camera->GetFocalPoint(focal);
+
+  double dx = focal[0] - pos[0];
+  double dy = focal[1] - pos[1];
+  double dz = focal[2] - pos[2];
+
+  return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+std::array<double, 3> VtkRenderer::ComputeSceneCenter()
+{
+  double cx = 0.5 * (bounds_[0] + bounds_[1]);
+  double cy = 0.5 * (bounds_[2] + bounds_[3]);
+  double cz = 0.5 * (bounds_[4] + bounds_[5]);
+
+  return {cx, cy, cz};
 }
 
 #endif

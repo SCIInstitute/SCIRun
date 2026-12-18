@@ -1272,7 +1272,6 @@ void ViewSceneVtkDialog::setFogOn(bool value)
 {
   state_->setValue(Parameters::FogOn, value);
   setFog(FogFactor::FOG_INTENSITY, value ? 1.0 : 0.0);
-  //updateAllGeometries();
 }
 
 void ViewSceneVtkDialog::setFogUseBGColor(bool value)
@@ -1285,7 +1284,6 @@ void ViewSceneVtkDialog::setFogUseBGColor(bool value)
     auto fogColor = fogControls_->color();
     setFogColor(glm::vec4(fogColor.red(), fogColor.green(), fogColor.blue(), 1.0));
   }
-  //updateAllGeometries();
 }
 
 void ViewSceneVtkDialog::assignFogColor()
@@ -1296,7 +1294,6 @@ void ViewSceneVtkDialog::assignFogColor()
   if (!useBg)
   {
     setFogColor(glm::vec4(fogColor.red(), fogColor.green(), fogColor.blue(), 1.0));
-    //updateAllGeometries();
   }
 }
 
@@ -1304,14 +1301,12 @@ void ViewSceneVtkDialog::setFogStartValue(double value)
 {
   state_->setValue(Parameters::FogStart, value);
   setFog(FogFactor::FOG_START, value);
-  //updateAllGeometries();
 }
 
 void ViewSceneVtkDialog::setFogEndValue(double value)
 {
   state_->setValue(Parameters::FogEnd, value);
   setFog(FogFactor::FOG_END, value);
-  //updateAllGeometries();
 }
 
 namespace {
@@ -1593,7 +1588,7 @@ void ViewSceneVtkDialog::setFog(FogFactor factor, double value)
 void ViewSceneVtkDialog::setFogColor(const glm::vec4& color)
 {
 #ifdef WITH_VTK
-  renderer_->setFogColor(color.r, color.g, color.b);
+  renderer_->setFogColor(color.r / 255.0f, color.g / 255.0f, color.b / 255.0f);
 #endif
 }
 
