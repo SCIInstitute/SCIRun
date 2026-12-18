@@ -183,6 +183,8 @@ void VtkRenderer::updateGeometries(const std::vector<VtkGeometryObjectHandle>& g
 
   applyHighlight();
 
+  applyFog();
+
   if (first_update_)
   {
     renderer_->ResetCamera();
@@ -436,6 +438,32 @@ void VtkRenderer::setLightOn(int index, bool value)
   lights_[index].on = value;
 
   applyLighting();
+}
+
+void VtkRenderer::setFogIntensity(double value)
+{
+  fog_.intensity = std::clamp(value, 0.0, 1.0);
+  applyFog();
+}
+
+void VtkRenderer::setFogStart(double value)
+{
+  fog_.start = value;
+  applyFog();
+}
+
+void VtkRenderer::setFogEnd(double value)
+{
+  fog_.end = value;
+  applyFog();
+}
+
+void VtkRenderer::setFogColor(float r, float g, float b)
+{
+  fog_.color[0] = std::clamp(r, 0.0f, 1.0f);
+  fog_.color[1] = std::clamp(g, 0.0f, 1.0f);
+  fog_.color[2] = std::clamp(b, 0.0f, 1.0f);
+  applyFog();
 }
 
 glm::mat4 VtkRenderer::getWorldToProjection() const
@@ -1519,11 +1547,7 @@ void VtkRenderer::applyLighting()
     if (!light)
     {
       light = vtkSmartPointer<vtkLight>::New();
-
-      //if (i == 0)
-      //  light->SetLightTypeToHeadlight();
-      //else
-        light->SetLightTypeToCameraLight();
+      light->SetLightTypeToCameraLight();
 
       renderer_->AddLight(light);
     }
@@ -1531,30 +1555,67 @@ void VtkRenderer::applyLighting()
     light->SetSwitch(state.on ? 1 : 0);
     light->SetColor(state.r, state.g, state.b);
 
-    //if (i > 0)
-    //{
-      // Convert spherical angles to a direction vector.
-      const double ci = std::cos(state.inclination);
-      const double si = std::sin(state.inclination);
-      const double ca = std::cos(state.azimuth);
-      const double sa = std::sin(state.azimuth);
+    const double ci = std::cos(state.inclination);
+    const double si = std::sin(state.inclination);
+    const double ca = std::cos(state.azimuth);
+    const double sa = std::sin(state.azimuth);
 
-      const double x = ci * sa;
-      const double y = si;
-      const double z = ci * ca;
+    const double x = ci * sa;
+    const double y = si;
+    const double z = ci * ca;
 
-      // Camera-relative directional light.
-      light->SetPositional(false);
-      light->SetPosition(x, y, z);
-      light->SetFocalPoint(0.0, 0.0, 0.0);
-    //}
+    // Camera-relative directional light.
+    light->SetPositional(false);
+    light->SetPosition(x, y, z);
+    light->SetFocalPoint(0.0, 0.0, 0.0);
+  }
+
+  renderFrame();
+}
+
+void VtkRenderer::applyFogToActor(vtkActor* actor)
+{
+  if (!actor) return;
+
+  auto* shader = actor->GetShaderProperty();
+  if (!shader) return;
+
+  shader->ClearAllFragmentShaderReplacements();
+
+  const double start = fog_.start;
+  const double end = std::max(fog_.end, start + 1e-6);
+  const double intensity = fog_.intensity;
+
+  std::ostringstream fogCode;
+
+  fogCode << "//VTK::Light::Impl\n"
+          << "  float fogDistance = length(vertexVCVSOutput.xyz);\n"
+          << "  float fogFactor = clamp((fogDistance - " << start << ") / " << (end - start) << ", 0.0, 1.0);\n"
+          << "  fogFactor *= " << intensity << ";\n"
+          << "  vec3 fogColor = vec3(" << fog_.color[0] << ", " << fog_.color[1] << ", " << fog_.color[2] << ");\n"
+          << "  gl_FragData[0].rgb = mix("
+             "gl_FragData[0].rgb, fogColor, fogFactor);\n";
+
+  shader->AddFragmentShaderReplacement("//VTK::Light::Impl", true, fogCode.str(), false);
+}
+
+void VtkRenderer::applyFog()
+{
+  if (!renderer_) return;
+
+  auto actors = renderer_->GetActors();
+  actors->InitTraversal();
+
+  while (auto* actor = actors->GetNextActor())
+  {
+    applyFogToActor(actor);
   }
 
   renderFrame();
 }
 
 vtkSmartPointer<vtkLookupTable> VtkRenderer::createLookupTable(const VtkGeometryObject::TransferFunc& tfn, double range[2])
-{
+  {
   auto lut = vtkSmartPointer<vtkLookupTable>::New();
 
   if (tfn.colors.empty())

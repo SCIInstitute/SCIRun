@@ -117,6 +117,11 @@ public:
   void setLightInclination(int index, float inclination);
   void setLightOn(int index, bool value);
   void setLightAzimuth(int index, float azimuth);
+  //fog
+  void setFogIntensity(double value);
+  void setFogStart(double value);
+  void setFogEnd(double value);
+  void setFogColor(float r, float g, float b);
 
   //Getters-----------------------------------------------------------------------------------------
   uint32_t width() {return width_;}
@@ -190,6 +195,10 @@ public:
   //----------------------------------------
   void applyLighting();
 
+  //fog
+  void applyFogToActor(vtkActor* actor);
+  void applyFog();
+
   //clipping planes
   void rebuildClippingPlanes();
   void applyClippingPlanesToScene();
@@ -253,6 +262,16 @@ public:
   static constexpr int NUM_LIGHTS = 4;
   std::array<LightState, NUM_LIGHTS> lights_;
   std::array<vtkSmartPointer<vtkLight>, NUM_LIGHTS> vtkLights_;
+
+  //fog
+  struct FogSettings
+  {
+    double intensity = 0.0;
+    double start = 0.0;
+    double end = 100.0;
+    float color[3] = {0.5f, 0.5f, 0.5f};
+  };
+  FogSettings fog_;
 
   //layers
   vtkSmartPointer<vtkCallbackCommand> cameraObserver_;

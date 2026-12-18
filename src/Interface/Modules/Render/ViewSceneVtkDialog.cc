@@ -1572,19 +1572,29 @@ void ViewSceneVtkDialog::lockMutex()
   //Modules::Render::ViewSceneVtkLockManager::get(state_.get())->screenShotMutex().lock();
 }
 
-void ViewSceneVtkDialog::setLightColor() {
-}
-
 void ViewSceneVtkDialog::setFog(FogFactor factor, double value)
 {
-  //auto spire = mSpire.lock();
-  //if (spire) spire->setFog(factor, value);
+#ifdef WITH_VTK
+  switch (factor)
+  {
+  case FogFactor::FOG_INTENSITY:
+      renderer_->setFogIntensity(value);
+      break;
+  case FogFactor::FOG_START:
+      renderer_->setFogStart(value);
+      break;
+  case FogFactor::FOG_END:
+      renderer_->setFogEnd(value);
+      break;
+  }
+#endif
 }
 
 void ViewSceneVtkDialog::setFogColor(const glm::vec4& color)
 {
-  //auto spire = mSpire.lock();
-  //if (spire) spire->setFogColor(color / 255.0f);
+#ifdef WITH_VTK
+  renderer_->setFogColor(color.r, color.g, color.b);
+#endif
 }
 
 void ViewSceneVtkDialog::saveScreenshot(QString fileName, bool notify)

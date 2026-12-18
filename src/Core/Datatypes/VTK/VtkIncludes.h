@@ -81,6 +81,7 @@
 #include <vtkLabelPlacementMapper.h>
 #include <vtkLight.h>
 #include <vtkLightCollection.h>
+#include <vtkShaderProperty.h>
 #pragma pop_macro("INPUT_PORT")
 #endif
 
