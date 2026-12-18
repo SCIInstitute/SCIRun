@@ -50,6 +50,7 @@ TARGET_LINK_LIBRARIES(Interface_Modules_Render_Vtk
   VTK::RenderingAnnotation
   VTK::RenderingVolumeOpenGL2
   VTK::InteractionStyle
+  VTK::RenderingLabel
   ${SCI_SPIRE_LIBRARY}
 )
 
@@ -59,6 +60,7 @@ MODULES
     VTK::RenderingOpenGL2
     VTK::RenderingVolumeOpenGL2
     VTK::InteractionStyle
+    VTK::RenderingLabel
 )
 
 IF(BUILD_SHARED_LIBS)

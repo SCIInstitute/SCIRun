@@ -156,6 +156,8 @@ VtkGeometryBuilder::buildGeometryObject(
         add(addStreamline(field, colorMap));
     }
 
+    addTextLabels(field, colorMap);
+
     return finalize();
 }
 
@@ -165,7 +167,9 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addStreamline(FieldHandle field, Col
 
 #ifdef WITH_VTK
   obj->type = GeometryType::STREAMLINE;
-  obj->radius = static_cast<float>(algorithm_.get(Parameters::Radius).toDouble());
+  obj->radius = static_cast<float>(algorithm_.get(Parameters::EdgeRadius).toDouble());
+  obj->resolution = algorithm_.get(Parameters::EdgeResolution).toInt();
+  int coloring = algorithm_.get(Parameters::EdgesColoring).toInt();
 
   //----------------------------------
   // VTK polydata
@@ -295,7 +299,7 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addStreamline(FieldHandle field, Col
 
   obj->tfn.range = {static_cast<float>(range[0]), static_cast<float>(range[1])};
 
-  if (colorMap)
+  if (coloring == 1 && colorMap)
   {
     obj->tfn.fromColorMap = true;
     ColorMap_OSP_helper cmp(colorMap);
@@ -414,6 +418,7 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addTriSurface(FieldHandle field, Col
 
 #ifdef WITH_VTK
   obj->type = GeometryType::TRI_SURFACE;
+  int coloring = algorithm_.get(Parameters::FacesColoring).toInt();
 
   auto poly = vtkSmartPointer<vtkPolyData>::New();
   auto points = vtkSmartPointer<vtkPoints>::New();
@@ -527,7 +532,7 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addTriSurface(FieldHandle field, Col
 
   obj->tfn.range = {static_cast<float>(range[0]), static_cast<float>(range[1])};
 
-  if (colorMap)
+  if (coloring == 1 && colorMap)
   {
     obj->tfn.fromColorMap = true;
     ColorMap_OSP_helper cmp(colorMap);
@@ -555,6 +560,7 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addQuadSurface(FieldHandle field, Co
 
 #ifdef WITH_VTK
   obj->type = GeometryType::QUAD_SURFACE;
+  int coloring = algorithm_.get(Parameters::FacesColoring).toInt();
 
   auto poly = vtkSmartPointer<vtkPolyData>::New();
   auto points = vtkSmartPointer<vtkPoints>::New();
@@ -672,7 +678,7 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addQuadSurface(FieldHandle field, Co
 
   obj->tfn.range = {static_cast<float>(range[0]), static_cast<float>(range[1])};
 
-  if (colorMap)
+  if (coloring == 1 && colorMap)
   {
     ColorMap_OSP_helper cmp(colorMap);
 
@@ -700,6 +706,8 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addStructVol(FieldHandle field, Colo
   bool showAllFaces = algorithm_.get(Parameters::ShowAllFaces).toBool();
   bool showVolume = algorithm_.get(Parameters::ShowVolume).toBool();
   bool showPolyData = showFaces || showAllFaces;
+  int faceColoring = algorithm_.get(Parameters::FacesColoring).toInt();
+  int volumeColoring = algorithm_.get(Parameters::VolumeColoring).toInt();
 
   auto volumeObj = showVolume ? makeObject(field) : nullptr;
   auto meshObj = showPolyData ? makeObject(field) : nullptr;
@@ -716,7 +724,7 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addStructVol(FieldHandle field, Colo
     volumeObj->material.color[2] = static_cast<float>(algorithm_.get(Parameters::DefaultColorB).toDouble());
     volumeObj->material.opacity = static_cast<float>(algorithm_.get(Parameters::DefaultColorA).toDouble());
     volumeObj->tfn.range = {static_cast<float>(range[0]), static_cast<float>(range[1])};
-    if (colorMap)
+    if (volumeColoring == 1 && colorMap)
     {
       ColorMap_OSP_helper cmp(colorMap);
 
@@ -750,7 +758,7 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addStructVol(FieldHandle field, Colo
     meshObj->material.color[2] = static_cast<float>(algorithm_.get(Parameters::DefaultColorB).toDouble());
     meshObj->material.opacity = static_cast<float>(algorithm_.get(Parameters::DefaultColorA).toDouble());
     meshObj->tfn.range = {static_cast<float>(range[0]), static_cast<float>(range[1])};
-    if (colorMap)
+    if (faceColoring == 1 && colorMap)
     {
       ColorMap_OSP_helper cmp(colorMap);
 
@@ -790,6 +798,7 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addUnstructVol(FieldHandle field, Co
 
 #ifdef WITH_VTK
   obj->type = GeometryType::UNSTRUCTURED_VOLUME;
+  int coloring = algorithm_.get(Parameters::VolumeColoring).toInt();
 
   auto grid = vtkSmartPointer<vtkUnstructuredGrid>::New();
 
@@ -897,7 +906,7 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addUnstructVol(FieldHandle field, Co
 
   obj->tfn.range = {static_cast<float>(range[0]), static_cast<float>(range[1])};
 
-  if (colorMap)
+  if (coloring == 1 && colorMap)
   {
     ColorMap_OSP_helper cmp(colorMap);
 
@@ -930,7 +939,9 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addCylinder(FieldHandle field, Color
 
 #ifdef WITH_VTK
   obj->type = GeometryType::CYLINDER;
-  obj->radius = static_cast<float>(algorithm_.get(Parameters::Radius).toDouble());
+  obj->radius = static_cast<float>(algorithm_.get(Parameters::EdgeRadius).toDouble());
+  obj->resolution = algorithm_.get(Parameters::EdgeResolution).toInt();
+  int coloring = algorithm_.get(Parameters::EdgesColoring).toInt();
 
   auto poly = vtkSmartPointer<vtkPolyData>::New();
   auto points = vtkSmartPointer<vtkPoints>::New();
@@ -1019,7 +1030,7 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addCylinder(FieldHandle field, Color
 
   obj->tfn.range = {static_cast<float>(range[0]), static_cast<float>(range[1])};
 
-  if (colorMap)
+  if (coloring == 1 && colorMap)
   {
     ColorMap_OSP_helper cmp(colorMap);
 
@@ -1047,7 +1058,9 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addSphere(FieldHandle field, ColorMa
 
 #ifdef WITH_VTK
   obj->type = GeometryType::SPHERE;
-  obj->radius = static_cast<float>(algorithm_.get(Parameters::Radius).toDouble());
+  obj->radius = static_cast<float>(algorithm_.get(Parameters::NodeRadius).toDouble());
+  obj->resolution = algorithm_.get(Parameters::NodeResolution).toInt();
+  int coloring = algorithm_.get(Parameters::NodesColoring).toInt();
 
   auto poly = vtkSmartPointer<vtkPolyData>::New();
   auto points = vtkSmartPointer<vtkPoints>::New();
@@ -1114,7 +1127,7 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addSphere(FieldHandle field, ColorMa
 
   obj->tfn.range = {static_cast<float>(range[0]), static_cast<float>(range[1])};
 
-  if (colorMap)
+  if (coloring == 1 && colorMap)
   {
     ColorMap_OSP_helper cmp(colorMap);
 
@@ -1132,6 +1145,297 @@ VtkGeometryObjectHandle VtkGeometryBuilder::addSphere(FieldHandle field, ColorMa
 
   obj->dataObject = poly;
 #endif
+
+  return obj;
+}
+
+void VtkGeometryBuilder::addTextLabels(FieldHandle field, ColorMapHandle colorMap)
+{
+  bool showDataValues = algorithm_.get(VtkVisualization::Parameters::ShowDataValues).toBool();
+  bool showNodeIndices = algorithm_.get(VtkVisualization::Parameters::ShowNodeIndices).toBool();
+  bool showEdgeIndices = algorithm_.get(VtkVisualization::Parameters::ShowEdgeIndices).toBool();
+  bool showFaceIndices = algorithm_.get(VtkVisualization::Parameters::ShowFaceIndices).toBool();
+  bool showCellIndices = algorithm_.get(VtkVisualization::Parameters::ShowCellIndices).toBool();
+
+  if (showDataValues)
+  {
+    add(addDataValues(field, colorMap));
+  }
+
+  if (showNodeIndices)
+  {
+    add(addNodeLabels(field, colorMap));
+  }
+
+  if (showEdgeIndices)
+  {
+    add(addEdgeLabels(field, colorMap));
+  }
+
+  if (showFaceIndices)
+  {
+    add(addFaceLabels(field, colorMap));
+  }
+
+  if (showCellIndices)
+  {
+    add(addCellLabels(field, colorMap));
+  }
+}
+
+std::array<double, 2> VtkGeometryBuilder::addNodeLabels(
+    Core::Datatypes::VtkGeometryObjectHandle obj,
+    FieldHandle field) const
+{
+  auto facade = field->mesh()->getFacade();
+  auto vfield = field->vfield();
+
+  double minValue = std::numeric_limits<double>::max();
+  double maxValue = std::numeric_limits<double>::lowest();
+
+  for (const auto& node : facade->nodes())
+  {
+    double value = 0.0;
+    if (vfield->num_values() > 0)
+    {
+      vfield->get_value(value, node.index());
+    }
+
+    minValue = std::min(minValue, value);
+    maxValue = std::max(maxValue, value);
+
+    Point p = node.point();
+
+    obj->textLabels.push_back({p, std::to_string(value), value});
+  }
+
+  return {minValue, maxValue};
+}
+
+std::array<double, 2> VtkGeometryBuilder::addCellLabels(
+    Core::Datatypes::VtkGeometryObjectHandle obj,
+    FieldHandle field) const
+{
+  auto vmesh = field->vmesh();
+  auto vfield = field->vfield();
+
+  double minValue = std::numeric_limits<double>::max();
+  double maxValue = std::numeric_limits<double>::lowest();
+
+  VMesh::Elem::size_type numElems;
+  vmesh->size(numElems);
+
+  for (VMesh::Elem::index_type i = 0; i < numElems; ++i)
+  {
+    double value = 0.0;
+    vfield->get_value(value, i);
+
+    minValue = std::min(minValue, value);
+    maxValue = std::max(maxValue, value);
+
+    Point center;
+    vmesh->get_center(center, i);
+
+    obj->textLabels.push_back(
+        {center, std::to_string(value), value});
+  }
+
+  return {minValue, maxValue};
+}
+
+VtkGeometryObjectHandle VtkGeometryBuilder::addDataValues(FieldHandle field, ColorMapHandle colorMap) const
+{
+  auto obj = makeObject(field);
+  obj->type = GeometryType::TEXT_LABELS;
+  obj->textStyle.size = algorithm_.get(Parameters::TextSize).toInt();
+  ColorRGB c(algorithm_.get(Parameters::TextColor).toString());
+  obj->textStyle.color[0] = static_cast<float>(c.r());
+  obj->textStyle.color[1] = static_cast<float>(c.g());
+  obj->textStyle.color[2] = static_cast<float>(c.b());
+  int coloring = algorithm_.get(Parameters::TextColoring).toInt();
+
+  auto vfield = field->vfield();
+  if (!vfield->is_scalar())
+  {
+    return obj;
+  }
+
+  std::array<double, 2> valueRange{0, 1};
+
+  if (vfield->basis_order() == 0)
+  {
+    valueRange = addCellLabels(obj, field);
+  }
+  else if (vfield->basis_order() == 1)
+  {
+    valueRange = addNodeLabels(obj, field);
+  }
+  else
+  {
+    return obj;
+  }
+
+  if (coloring == 1 && colorMap)
+  {
+    ColorMap_OSP_helper cmp(colorMap);
+
+    obj->tfn.fromColorMap = true;
+    obj->tfn.colors = cmp.colorList_;
+    obj->tfn.opacities = cmp.opacityList_;
+    obj->tfn.range = {
+        static_cast<float>(valueRange[0]),
+        static_cast<float>(valueRange[1])};
+
+    if (obj->tfn.opacities.empty())
+    {
+      obj->tfn.opacities.push_back(obj->material.opacity);
+    }
+  }
+  else
+  {
+    obj->tfn.fromColorMap = false;
+    obj->tfn.colors = {obj->material.color[0], obj->material.color[1], obj->material.color[2]};
+
+    obj->tfn.opacities = {obj->material.opacity};
+  }
+
+  return obj;
+}
+
+VtkGeometryObjectHandle VtkGeometryBuilder::addNodeLabels(FieldHandle field, ColorMapHandle colorMap) const
+{
+  auto obj = makeObject(field);
+  obj->type = GeometryType::NODE_LABELS;
+  obj->textStyle.size = algorithm_.get(Parameters::TextSize).toInt();
+  ColorRGB c(algorithm_.get(Parameters::TextColor).toString());
+  obj->textStyle.color[0] = static_cast<float>(c.r());
+  obj->textStyle.color[1] = static_cast<float>(c.g());
+  obj->textStyle.color[2] = static_cast<float>(c.b());
+  int coloring = algorithm_.get(Parameters::TextColoring).toInt();
+  bool showCoordinates = algorithm_.get(VtkVisualization::Parameters::ShowCoordinates).toBool();
+
+  auto vmesh = field->vmesh();
+
+  for (VMesh::Node::index_type i = 0; i < vmesh->num_nodes(); ++i)
+  {
+    Point p;
+    vmesh->get_center(p, i);
+
+    if (showCoordinates)
+    {
+      std::ostringstream oss;
+      oss << std::fixed << std::setprecision(2) << "[" << p.x() << ", " << p.y() << ", " << p.z() << "]";
+      obj->textLabels.push_back({p, oss.str()});
+    }
+    else
+    {
+      obj->textLabels.push_back({p, std::to_string(i)});
+    }
+  }
+
+  return obj;
+}
+
+VtkGeometryObjectHandle VtkGeometryBuilder::addEdgeLabels(FieldHandle field, ColorMapHandle colorMap) const
+{
+  auto obj = makeObject(field);
+  obj->type = GeometryType::EDGE_LABELS;
+  obj->textStyle.size = algorithm_.get(Parameters::TextSize).toInt();
+  ColorRGB c(algorithm_.get(Parameters::TextColor).toString());
+  obj->textStyle.color[0] = static_cast<float>(c.r());
+  obj->textStyle.color[1] = static_cast<float>(c.g());
+  obj->textStyle.color[2] = static_cast<float>(c.b());
+  int coloring = algorithm_.get(Parameters::TextColoring).toInt();
+  bool showCoordinates = algorithm_.get(VtkVisualization::Parameters::ShowCoordinates).toBool();
+
+  auto vmesh = field->vmesh();
+  vmesh->synchronize(Mesh::EDGES_E);
+
+  for (VMesh::Edge::index_type i = 0; i < vmesh->num_edges(); ++i)
+  {
+    Point p;
+    vmesh->get_center(p, i);
+
+    if (showCoordinates)
+    {
+      std::ostringstream oss;
+      oss << std::fixed << std::setprecision(2) << "[" << p.x() << ", " << p.y() << ", " << p.z() << "]";
+      obj->textLabels.push_back({p, oss.str()});
+    }
+    else
+    {
+      obj->textLabels.push_back({p, std::to_string(i)});
+    }
+  }
+
+  return obj;
+}
+
+VtkGeometryObjectHandle VtkGeometryBuilder::addFaceLabels(FieldHandle field, ColorMapHandle colorMap) const
+{
+  auto obj = makeObject(field);
+  obj->type = GeometryType::FACE_LABELS;
+  obj->textStyle.size = algorithm_.get(Parameters::TextSize).toInt();
+  ColorRGB c(algorithm_.get(Parameters::TextColor).toString());
+  obj->textStyle.color[0] = static_cast<float>(c.r());
+  obj->textStyle.color[1] = static_cast<float>(c.g());
+  obj->textStyle.color[2] = static_cast<float>(c.b());
+  int coloring = algorithm_.get(Parameters::TextColoring).toInt();
+  bool showCoordinates = algorithm_.get(VtkVisualization::Parameters::ShowCoordinates).toBool();
+
+  auto vmesh = field->vmesh();
+  vmesh->synchronize(Mesh::FACES_E);
+
+  for (VMesh::Face::index_type i = 0; i < vmesh->num_faces(); ++i)
+  {
+    Point p;
+    vmesh->get_center(p, i);
+
+    if (showCoordinates)
+    {
+      std::ostringstream oss;
+      oss << std::fixed << std::setprecision(2) << "[" << p.x() << ", " << p.y() << ", " << p.z() << "]";
+      obj->textLabels.push_back({p, oss.str()});
+    }
+    else
+    {
+      obj->textLabels.push_back({p, std::to_string(i)});
+    }
+  }
+
+  return obj;
+}
+
+VtkGeometryObjectHandle VtkGeometryBuilder::addCellLabels(FieldHandle field, ColorMapHandle colorMap) const
+{
+  auto obj = makeObject(field);
+  obj->type = GeometryType::CELL_LABELS;
+  obj->textStyle.size = algorithm_.get(Parameters::TextSize).toInt();
+  ColorRGB c(algorithm_.get(Parameters::TextColor).toString());
+  obj->textStyle.color[0] = static_cast<float>(c.r());
+  obj->textStyle.color[1] = static_cast<float>(c.g());
+  obj->textStyle.color[2] = static_cast<float>(c.b());
+  int coloring = algorithm_.get(Parameters::TextColoring).toInt();
+  bool showCoordinates = algorithm_.get(VtkVisualization::Parameters::ShowCoordinates).toBool();
+
+  auto vmesh = field->vmesh();
+
+  for (VMesh::Elem::index_type i = 0; i < vmesh->num_elems(); ++i)
+  {
+    Point p;
+    vmesh->get_center(p, i);
+
+    if (showCoordinates)
+    {
+      std::ostringstream oss;
+      oss << std::fixed << std::setprecision(2) << "[" << p.x() << ", " << p.y() << ", " << p.z() << "]";
+      obj->textLabels.push_back({p, oss.str()});
+    }
+    else
+    {
+      obj->textLabels.push_back({p, std::to_string(i)});
+    }
+  }
 
   return obj;
 }
