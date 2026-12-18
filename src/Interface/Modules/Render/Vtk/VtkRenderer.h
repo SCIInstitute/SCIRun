@@ -105,6 +105,23 @@ public:
   void setSbProjLength(double length);
   //screenshot
   void saveScreenshot(const QString& filename);
+  //shading
+  void setAmbientValue(double value);
+  void setDiffuseValue(double value);
+  void setSpecularValue(double value);
+  void setShininessValue(double value);
+  //----------------------------------------
+  // Lighting
+  //----------------------------------------
+  void setLightColor(int index, float r, float g, float b);
+  void setLightInclination(int index, float inclination);
+  void setLightOn(int index, bool value);
+  void setLightAzimuth(int index, float azimuth);
+  //fog
+  void setFogIntensity(double value);
+  void setFogStart(double value);
+  void setFogEnd(double value);
+  void setFogColor(float r, float g, float b);
 
   //Getters-----------------------------------------------------------------------------------------
   uint32_t width() {return width_;}
@@ -169,14 +186,19 @@ public:
   //----------------------------------------
   // Materials / transfer functions
   //----------------------------------------
-  void applyMaterial(vtkActor* actor, const Core::Datatypes::VtkGeometryObject::Material& mat);
+  void applyColor(vtkActor* actor, const Core::Datatypes::VtkGeometryObject::Material& mat);
   vtkSmartPointer<vtkLookupTable> createLookupTable(const Core::Datatypes::VtkGeometryObject::TransferFunc& tfn, double range[2]);
+  void applyShading();
 
   //----------------------------------------
   // Lighting
   //----------------------------------------
-  void addDirectionalLight(glm::vec3 color, glm::vec3 direction);
-  void addAmbientLight(glm::vec3 color, float intensity);
+  void applyLighting();
+
+  //fog
+  void applyFogToActor(vtkActor* actor);
+  void applyFog();
+  void clearFog();
 
   //clipping planes
   void rebuildClippingPlanes();
@@ -195,6 +217,10 @@ public:
     }
   }
 
+  double ComputeSceneDiag();
+  double ComputeSceneCenterToEyeDistance();
+  std::array<double, 3> ComputeSceneCenter();
+
   bool initialized_ = false;
   bool first_update_ = true;
   vtkSmartPointer<vtkRenderer> renderer_;
@@ -212,6 +238,7 @@ public:
     std::vector<Core::Datatypes::VtkGeometryObject::TextLabel> sourceLabels;
   };
   TextHierarchyInfo textHierarchies_;
+  double bounds_[6];
 
   VtkCameraController cameraController_;
 
@@ -224,6 +251,33 @@ public:
 
   //bgcolor
   QColor bgColor_{QColor::fromRgbF(0.1, 0.2, 0.4)};
+
+  //shading
+  Core::Datatypes::VtkGeometryObject::Shading shading_{0.0f, 1.0f, 0.0f, 1.0f};
+
+  //lights
+  struct LightState
+  {
+    bool on = false;
+    float r = 1.0f;
+    float g = 1.0f;
+    float b = 1.0f;
+    float inclination = 0.0f;  // Radians
+    float azimuth = 0.0f;      // Radians
+  };
+  static constexpr int NUM_LIGHTS = 4;
+  std::array<LightState, NUM_LIGHTS> lights_;
+  std::array<vtkSmartPointer<vtkLight>, NUM_LIGHTS> vtkLights_;
+
+  //fog
+  struct FogSettings
+  {
+    double intensity = 0.0;
+    double start = 0.0;
+    double end = 100.0;
+    float color[3] = {0.5f, 0.5f, 0.5f};
+  };
+  FogSettings fog_;
 
   //layers
   vtkSmartPointer<vtkCallbackCommand> cameraObserver_;

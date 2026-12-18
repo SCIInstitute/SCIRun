@@ -1184,30 +1184,33 @@ void ViewSceneVtkDialog::setLightColor(int index)
   const auto lightColor(lightControls_[index]->color());
 
   state_->setValue(lightColorKeys[index], ColorRGB(lightColor.redF(), lightColor.greenF(), lightColor.blueF()).toString());
-
-  //auto spire = mSpire.lock();
-  //if (spire) spire->setLightColor(index, lightColor.redF(), lightColor.greenF(), lightColor.blueF());
+#ifdef WITH_VTK
+  renderer_->setLightColor(index, lightColor.redF(), lightColor.greenF(), lightColor.blueF());
+#endif
 }
 
 void ViewSceneVtkDialog::setLightInclination(int index, int value)
 {
   state_->setValue(lightInclinationKeys[index], value);
-  //auto spire = mSpire.lock();
-  //spire->setLightInclination(index, toInclination(value));
+#ifdef WITH_VTK
+  renderer_->setLightInclination(index, toInclination(value));
+#endif
 }
 
 void ViewSceneVtkDialog::toggleLight(int index, bool value)
 {
   state_->setValue(lightOnKeys[index], value);
-  //auto spire = mSpire.lock();
-  //if (spire) spire->setLightOn(index, value);
+#ifdef WITH_VTK
+  renderer_->setLightOn(index, value);
+#endif
 }
 
 void ViewSceneVtkDialog::setLightAzimuth(int index, int value)
 {
   state_->setValue(lightAzimuthKeys[index], value);
-  //auto spire = mSpire.lock();
-  //spire->setLightAzimuth(index, toAzimuth(value));
+#ifdef WITH_VTK
+  renderer_->setLightAzimuth(index, toAzimuth(value));
+#endif
 }
 
 void ViewSceneVtkDialog::toggleAllLights()
@@ -1236,39 +1239,39 @@ void ViewSceneVtkDialog::toggleAllLights()
 void ViewSceneVtkDialog::setAmbientValue(double value)
 {
   state_->setValue(Parameters::Ambient, value);
-  setMaterialFactor(MatFactor::MAT_AMBIENT, value);
-  //updateAllGeometries();
+#ifdef WITH_VTK
+  renderer_->setAmbientValue(value);
+#endif
 }
 
 void ViewSceneVtkDialog::setDiffuseValue(double value)
 {
   state_->setValue(Parameters::Diffuse, value);
-  setMaterialFactor(MatFactor::MAT_DIFFUSE, value);
-  //updateAllGeometries();
+#ifdef WITH_VTK
+  renderer_->setDiffuseValue(value);
+#endif
 }
 
 void ViewSceneVtkDialog::setSpecularValue(double value)
 {
   state_->setValue(Parameters::Specular, value);
-  setMaterialFactor(MatFactor::MAT_SPECULAR, value);
-  //updateAllGeometries();
+#ifdef WITH_VTK
+  renderer_->setSpecularValue(value);
+#endif
 }
 
 void ViewSceneVtkDialog::setShininessValue(double value)
 {
-  const static int maxSpecExp = 40;
-  const static int minSpecExp = 1;
   state_->setValue(Parameters::Shine, value);
-  // taking square of value makes the ui a little more intuitive in my opinion
-  setMaterialFactor(MatFactor::MAT_SHINE, value * value * (maxSpecExp - minSpecExp) + minSpecExp);
-  //updateAllGeometries();
+#ifdef WITH_VTK
+  renderer_->setShininessValue(value);
+#endif
 }
 
 void ViewSceneVtkDialog::setFogOn(bool value)
 {
   state_->setValue(Parameters::FogOn, value);
   setFog(FogFactor::FOG_INTENSITY, value ? 1.0 : 0.0);
-  //updateAllGeometries();
 }
 
 void ViewSceneVtkDialog::setFogUseBGColor(bool value)
@@ -1281,7 +1284,6 @@ void ViewSceneVtkDialog::setFogUseBGColor(bool value)
     auto fogColor = fogControls_->color();
     setFogColor(glm::vec4(fogColor.red(), fogColor.green(), fogColor.blue(), 1.0));
   }
-  //updateAllGeometries();
 }
 
 void ViewSceneVtkDialog::assignFogColor()
@@ -1292,7 +1294,6 @@ void ViewSceneVtkDialog::assignFogColor()
   if (!useBg)
   {
     setFogColor(glm::vec4(fogColor.red(), fogColor.green(), fogColor.blue(), 1.0));
-    //updateAllGeometries();
   }
 }
 
@@ -1300,14 +1301,12 @@ void ViewSceneVtkDialog::setFogStartValue(double value)
 {
   state_->setValue(Parameters::FogStart, value);
   setFog(FogFactor::FOG_START, value);
-  //updateAllGeometries();
 }
 
 void ViewSceneVtkDialog::setFogEndValue(double value)
 {
   state_->setValue(Parameters::FogEnd, value);
   setFog(FogFactor::FOG_END, value);
-  //updateAllGeometries();
 }
 
 namespace {
@@ -1568,25 +1567,29 @@ void ViewSceneVtkDialog::lockMutex()
   //Modules::Render::ViewSceneVtkLockManager::get(state_.get())->screenShotMutex().lock();
 }
 
-void ViewSceneVtkDialog::setLightColor() {
-}
-
-void ViewSceneVtkDialog::setMaterialFactor(MatFactor factor, double value)
-{
-  //auto spire = mSpire.lock();
-  //if (spire) spire->setMaterialFactor(factor, value);
-}
-
 void ViewSceneVtkDialog::setFog(FogFactor factor, double value)
 {
-  //auto spire = mSpire.lock();
-  //if (spire) spire->setFog(factor, value);
+#ifdef WITH_VTK
+  switch (factor)
+  {
+  case FogFactor::FOG_INTENSITY:
+      renderer_->setFogIntensity(value);
+      break;
+  case FogFactor::FOG_START:
+      renderer_->setFogStart(value);
+      break;
+  case FogFactor::FOG_END:
+      renderer_->setFogEnd(value);
+      break;
+  }
+#endif
 }
 
 void ViewSceneVtkDialog::setFogColor(const glm::vec4& color)
 {
-  //auto spire = mSpire.lock();
-  //if (spire) spire->setFogColor(color / 255.0f);
+#ifdef WITH_VTK
+  renderer_->setFogColor(color.r / 255.0f, color.g / 255.0f, color.b / 255.0f);
+#endif
 }
 
 void ViewSceneVtkDialog::saveScreenshot(QString fileName, bool notify)

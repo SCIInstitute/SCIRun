@@ -149,7 +149,6 @@ protected Q_SLOTS:
   void setHeight(int h);
   void setWidth(int w);
   void setViewportCamera();
-  void setLightColor();
   void setCameraWidgets();
   void lockMutex();
 
@@ -320,8 +319,6 @@ protected:
   void updateClippingPlaneDisplay();
   void initializeClippingPlaneDisplay();
   void doClippingPlanes();
-
-  void setMaterialFactor(Render::MatFactor factor, double value);
 
   void setFog(Render::FogFactor factor, double value);
   void setFogColor(const glm::vec4& color);
