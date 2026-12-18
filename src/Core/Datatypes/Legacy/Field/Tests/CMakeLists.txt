@@ -35,6 +35,7 @@ SET(Core_Datatypes_Legacy_Field_Tests_SRCS
   #MeshFactoryTests.cc
   #TriSurfMeshTests.cc
   TetVolMeshTests.cc
+  VMeshNeighborTests.cc
   MeshSynchronizeThreadingTests.cc
 )
 
