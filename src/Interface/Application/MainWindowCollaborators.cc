@@ -1016,6 +1016,8 @@ SCIRunGuiRunner::SCIRunGuiRunner(QApplication& app)
                     "QAbstractSpinBox::down-button{subcontrol-position:bottom right}"
                     "QAbstractSpinBox::up-button:hover,QAbstractSpinBox::down-button:hover{background-color:rgb(110,110,115)}"
                     "QAbstractSpinBox::up-button:pressed,QAbstractSpinBox::down-button:pressed{background-color:rgb(40,90,170)}"
+                    "QAbstractSpinBox::up-button:disabled,QAbstractSpinBox::down-button:disabled{"
+                    "background-color:rgb(66,66,69);border-left-color:gray}"
                     "QAbstractSpinBox::up-arrow{image:url(:/general/Resources/SpinBox/spinUp.png);width:9px;height:5px}"
                     "QAbstractSpinBox::down-arrow{image:url(:/general/Resources/SpinBox/spinDown.png);width:9px;height:5px}"
                     "QAbstractSpinBox::up-arrow:disabled,QAbstractSpinBox::up-arrow:off{image:url(:/general/Resources/SpinBox/spinUpDisabled.png)}"
