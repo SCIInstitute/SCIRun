@@ -32,6 +32,7 @@
 #include <boost/date_time/posix_time/posix_time.hpp>
 #include <chrono>
 #include <atomic>
+#include <mutex>
 
 #include <Core/Algorithms/Base/AlgorithmPreconditions.h>
 #include <Core/Algorithms/Base/AlgorithmVariableNames.h>
@@ -107,7 +108,7 @@ namespace detail
   public:
     Value currentState() const override
     {
-      return current_;
+      return current_.load();
     }
     boost::signals2::connection connectExecutionStateChanged(const ExecutionStateChangedSignalType::slot_type& subscriber) override
     {
@@ -115,12 +116,12 @@ namespace detail
     }
     bool transitionTo(Value state) override
     {
-      if (current_ != state)
+      if (current_.load() != state)
       {
         //std::cout << "Transitioning to " << state << std::endl;
         signal_(static_cast<int>(state));
       }
-      current_ = state;
+      current_.store(state);
       setExpandedState(state);
       return true;
     }
@@ -130,17 +131,25 @@ namespace detail
     }
     Value expandedState() const override
     {
-      return expandedState_.value_or(currentState());
+      {
+        std::lock_guard<std::mutex> lock(expandedStateMutex_);
+        if (expandedState_)
+          return *expandedState_;
+      }
+      return currentState();
     }
 
     void setExpandedState(Value state) override
     {
+      std::lock_guard<std::mutex> lock(expandedStateMutex_);
       expandedState_ = state;
     }
 
   private:
-    Value current_;
+    // Written by the executing thread, read by the GUI and scheduler threads.
+    std::atomic<Value> current_ {Value::NotExecuted};
     ExecutionStateChangedSignalType signal_;
+    mutable std::mutex expandedStateMutex_;
     std::optional<Value> expandedState_;
   };
 }
