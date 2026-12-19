@@ -40,6 +40,14 @@
     <file>Resources/manhattanPipe.png</file>
     <file>Resources/timepiece-512.png</file>
     <file>Resources/scirunWizard.png</file>
+    <file>Resources/SpinBox/spinUp.png</file>
+    <file>Resources/SpinBox/spinUp@2x.png</file>
+    <file>Resources/SpinBox/spinDown.png</file>
+    <file>Resources/SpinBox/spinDown@2x.png</file>
+    <file>Resources/SpinBox/spinUpDisabled.png</file>
+    <file>Resources/SpinBox/spinUpDisabled@2x.png</file>
+    <file>Resources/SpinBox/spinDownDisabled.png</file>
+    <file>Resources/SpinBox/spinDownDisabled@2x.png</file>
     <file>Resources/ViewScene/autoview.png</file>
     <file>Resources/ViewScene/autorotate.png</file>
     <file>Resources/ViewScene/configure.png</file>
