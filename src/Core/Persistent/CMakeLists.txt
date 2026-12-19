@@ -54,7 +54,7 @@ TARGET_LINK_LIBRARIES( Core_Persistent
   Core_Thread
   Core_Util_Legacy
   Core_Logging
-  Algorithms_Base #TODO
+  Core_Utils
 )
 
 IF(SCI_TEEM_LIBRARY)

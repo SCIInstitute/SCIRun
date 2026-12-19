@@ -35,7 +35,6 @@
 #include <Core/Datatypes/Datatype.h>
 #include <Core/Datatypes/Geometry.h>
 #include <Core/GeometryPrimitives/Transform.h>
-#include <Core/Algorithms/Base/Variable.h>
 #include <Core/Datatypes/share.h>
 
 namespace SCIRun {
