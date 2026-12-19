@@ -1016,6 +1016,8 @@ SCIRunGuiRunner::SCIRunGuiRunner(QApplication& app)
                     "QAbstractSpinBox::down-button{subcontrol-position:bottom right}"
                     "QAbstractSpinBox::up-button:hover,QAbstractSpinBox::down-button:hover{background-color:rgb(110,110,115)}"
                     "QAbstractSpinBox::up-button:pressed,QAbstractSpinBox::down-button:pressed{background-color:rgb(40,90,170)}"
+                    // :off is a single button at its limit; :disabled is the whole spin box.
+                    "QAbstractSpinBox::up-button:off,QAbstractSpinBox::down-button:off,"
                     "QAbstractSpinBox::up-button:disabled,QAbstractSpinBox::down-button:disabled{"
                     "background-color:rgb(66,66,69);border-left-color:gray}"
                     "QAbstractSpinBox::up-arrow{image:url(:/general/Resources/SpinBox/spinUp.png);width:9px;height:5px}"
