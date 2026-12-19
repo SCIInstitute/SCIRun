@@ -95,7 +95,7 @@ sci_dep_version(OSPRAY_GIT_TAG "scirun-pin-2026.07.27"     "OSPRay pin -> commit
 # GUI (Qt handled via find_package; Qwt built here)
 # -----------------------------------------------------------------------------
 sci_dep_version(QWT_GIT_URL         "https://github.com/CIBC-Internal/Qwt-cmake-wrapper.git" "Qwt cmake-wrapper repository")
-sci_dep_version(QWT_WRAPPER_GIT_TAG "v0.1.1"                                  "Qwt wrapper pinned tag")
+sci_dep_version(QWT_WRAPPER_GIT_TAG "2c659aa616070d61e987cb139abe47d93d229b51" "Qwt wrapper pin (v0.1.1 + release-tarball fetch; swap for v0.1.2 once tagged)")
 sci_dep_version(QWT_GIT_TAG         "v6.3.0"                                  "Qwt pinned tag")
 
 # -----------------------------------------------------------------------------
@@ -133,12 +133,8 @@ sci_dep_version(SPDLOG_GIT_TAG "v1.10.0"                                      "s
 sci_dep_version(TNY_GIT_URL    "https://github.com/CIBC-Internal/Tny.git"     "Tny repository")
 sci_dep_version(TNY_GIT_TAG    "scirun-pin-2026.07.27"     "Tny pin -> commit 08cb2652 (branch scirun-5.0.0)")
 
-# libiconv
-sci_dep_version(LIBICONV_GIT_URL "https://git.savannah.gnu.org/git/libiconv.git" "libiconv repository")
-sci_dep_version(LIBICONV_GIT_TAG "v1.18" "libiconv pinned tag")
-
-# libxml2
-sci_dep_version(LIBXML2_GIT_URL "https://gitlab.gnome.org/GNOME/libxml2.git" "libxml2 repository")
+# libxml2: GNOME's official GitHub mirror; gitlab.gnome.org outages break CI.
+sci_dep_version(LIBXML2_GIT_URL "https://github.com/GNOME/libxml2.git" "libxml2 repository")
 sci_dep_version(LIBXML2_GIT_TAG "v2.15.3" "libxml2 pinned tag")
 
 # =============================================================================
