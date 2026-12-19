@@ -1016,6 +1016,24 @@ SCIRunGuiRunner::SCIRunGuiRunner(QApplication& app)
                     // A border makes Qt paint these itself; the macOS 26 native bezel is white (#2912).
                     "QLineEdit,QAbstractSpinBox{border:1px solid white}"
                     "QAbstractSpinBox:disabled{color:gray;border-color:gray}"
+                    // Style every spin box subcontrol, or the native style draws the buttons where
+                    // they don't take clicks (dead down arrow on native macOS) and too small (#2992).
+                    "QAbstractSpinBox{padding-right:18px}"
+                    "QAbstractSpinBox::up-button,QAbstractSpinBox::down-button{"
+                    "subcontrol-origin:border;width:18px;"
+                    "border-left:1px solid white;background-color:rgb(86,86,90)}"
+                    "QAbstractSpinBox::up-button{subcontrol-position:top right;border-bottom:1px solid rgb(66,66,69)}"
+                    "QAbstractSpinBox::down-button{subcontrol-position:bottom right}"
+                    "QAbstractSpinBox::up-button:hover,QAbstractSpinBox::down-button:hover{background-color:rgb(110,110,115)}"
+                    "QAbstractSpinBox::up-button:pressed,QAbstractSpinBox::down-button:pressed{background-color:rgb(40,90,170)}"
+                    // :off is a single button at its limit; :disabled is the whole spin box.
+                    "QAbstractSpinBox::up-button:off,QAbstractSpinBox::down-button:off,"
+                    "QAbstractSpinBox::up-button:disabled,QAbstractSpinBox::down-button:disabled{"
+                    "background-color:rgb(66,66,69);border-left-color:gray}"
+                    "QAbstractSpinBox::up-arrow{image:url(:/general/Resources/SpinBox/spinUp.png);width:9px;height:5px}"
+                    "QAbstractSpinBox::down-arrow{image:url(:/general/Resources/SpinBox/spinDown.png);width:9px;height:5px}"
+                    "QAbstractSpinBox::up-arrow:disabled,QAbstractSpinBox::up-arrow:off{image:url(:/general/Resources/SpinBox/spinUpDisabled.png)}"
+                    "QAbstractSpinBox::down-arrow:disabled,QAbstractSpinBox::down-arrow:off{image:url(:/general/Resources/SpinBox/spinDownDisabled.png)}"
                     "QToolBar{"
                     "border:1px solid black;"
                     "color:black;}"
