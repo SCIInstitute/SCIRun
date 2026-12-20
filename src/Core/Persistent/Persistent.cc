@@ -37,7 +37,7 @@
 ///@date  April 1994
 ///
 
-#include <Core/Algorithms/Base/AlgorithmPreconditions.h>
+#include <Core/Utils/Exception.h>
 #include <Core/Persistent/Persistent.h>
 #include <Core/Persistent/Pstreams.h>
 #ifdef SCIRUN4_CODE_TO_BE_ENABLED_LATER
@@ -266,7 +266,7 @@ Piostream::io(PersistentHandle& data, const PersistentTypeID& pid)
         reporter_->error("Maker not found? (class=" + in_name + ").");
         reporter_->error("want_name: " + want_name + ".");
         err = true;
-        BOOST_THROW_EXCEPTION(SCIRun::Core::Algorithms::AlgorithmProcessingException() << SCIRun::Core::ErrorMessage("Could not find persistent maker for: " + in_name));
+        BOOST_THROW_EXCEPTION(SCIRun::Core::ExceptionBase() << SCIRun::Core::ErrorMessage("Could not find persistent maker for: " + in_name));
         return;
       }
 
