@@ -182,6 +182,8 @@ void VtkRenderer::updateGeometries(const std::vector<VtkGeometryObjectHandle>& g
   }
 
   applyHighlight();
+  applyShading();
+  applyFog();
 
   if (first_update_)
   {
@@ -189,9 +191,8 @@ void VtkRenderer::updateGeometries(const std::vector<VtkGeometryObjectHandle>& g
     first_update_ = false;
   }
 
-  double bounds[6];
-  renderer_->ComputeVisiblePropBounds(bounds);
-  double diag = std::sqrt(std::pow(bounds[1] - bounds[0], 2) + std::pow(bounds[3] - bounds[2], 2) + std::pow(bounds[5] - bounds[4], 2));
+  renderer_->ComputeVisiblePropBounds(bounds_);
+  double diag = ComputeSceneDiag();
   cameraController_.setMinZoomDistance(static_cast<float>(diag * 0.01));
 }
 
@@ -372,6 +373,96 @@ void VtkRenderer::saveScreenshot(const QString& filename)
 {
   if (image_.isNull()) return;
   image_.save(filename);
+}
+
+void VtkRenderer::setAmbientValue(double value)
+{
+  shading_.ambient = value;
+  applyShading();
+}
+
+void VtkRenderer::setDiffuseValue(double value)
+{
+  shading_.diffuse = value;
+  applyShading();
+}
+
+void VtkRenderer::setSpecularValue(double value)
+{
+  shading_.specular = value;
+  applyShading();
+}
+
+void VtkRenderer::setShininessValue(double value)
+{
+  shading_.shininess = value;
+  applyShading();
+}
+
+void VtkRenderer::setLightColor(int index, float r, float g, float b)
+{
+  if (index < 0 || index >= NUM_LIGHTS) return;
+
+  auto& light = lights_[index];
+
+  light.r = r;
+  light.g = g;
+  light.b = b;
+
+  applyLighting();
+}
+
+void VtkRenderer::setLightInclination(int index, float inclination)
+{
+  if (index < 0 || index >= NUM_LIGHTS) return;
+
+  lights_[index].inclination = inclination;
+
+  applyLighting();
+}
+
+void VtkRenderer::setLightAzimuth(int index, float azimuth)
+{
+  if (index < 0 || index >= NUM_LIGHTS) return;
+
+  lights_[index].azimuth = azimuth;
+
+  applyLighting();
+}
+
+void VtkRenderer::setLightOn(int index, bool value)
+{
+  if (index < 0 || index >= NUM_LIGHTS) return;
+
+  lights_[index].on = value;
+
+  applyLighting();
+}
+
+void VtkRenderer::setFogIntensity(double value)
+{
+  fog_.intensity = std::clamp(value, 0.0, 1.0);
+  applyFog();
+}
+
+void VtkRenderer::setFogStart(double value)
+{
+  fog_.start = value;
+  applyFog();
+}
+
+void VtkRenderer::setFogEnd(double value)
+{
+  fog_.end = value;
+  applyFog();
+}
+
+void VtkRenderer::setFogColor(float r, float g, float b)
+{
+  fog_.color[0] = std::clamp(r, 0.0f, 1.0f);
+  fog_.color[1] = std::clamp(g, 0.0f, 1.0f);
+  fog_.color[2] = std::clamp(b, 0.0f, 1.0f);
+  applyFog();
 }
 
 glm::mat4 VtkRenderer::getWorldToProjection() const
@@ -674,18 +765,7 @@ void VtkRenderer::rebuildClippingPlanes()
 
   vtkClippingPlanes_.clear();
 
-  double bounds[6];
-  renderer_->ComputeVisiblePropBounds(bounds);
-
-  double sx = bounds[1] - bounds[0];
-  double sy = bounds[3] - bounds[2];
-  double sz = bounds[5] - bounds[4];
-
-  double cx = 0.5 * (bounds[0] + bounds[1]);
-  double cy = 0.5 * (bounds[2] + bounds[3]);
-  double cz = 0.5 * (bounds[4] + bounds[5]);
-
-  double sceneDiag = std::sqrt(sx * sx + sy * sy + sz * sz);
+  double sceneDiag = ComputeSceneDiag();
 
   for (const auto& clip : clippingPlanes_)
   {
@@ -723,6 +803,7 @@ void VtkRenderer::rebuildClippingPlanes()
 
     plane->SetNormal(nx, ny, nz);
 
+    auto [cx, cy, cz] = ComputeSceneCenter();
     plane->SetOrigin(cx + nx * worldD, cy + ny * worldD, cz + nz * worldD);
 
     vtkClippingPlanes_.push_back(plane);
@@ -863,6 +944,12 @@ void VtkRenderer::initialize()
 
   overlayManager_->cameraChanged(camera);
 
+  //lighting
+  renderer_->AutomaticLightCreationOff();
+  renderer_->RemoveAllLights();
+  lights_[0].on = true;
+  applyLighting();
+
   initialized_ = true;
 }
 
@@ -964,7 +1051,7 @@ void VtkRenderer::renderPolyData(vtkPolyData* poly, const VtkGeometryObjectHandl
   {
     mapper->ScalarVisibilityOff();
 
-    applyMaterial(actor, geo->material);
+    applyColor(actor, geo->material);
   }
 
   surfaceMappers_.push_back(mapper);
@@ -1018,12 +1105,10 @@ void VtkRenderer::renderUnstructuredGrid(vtkUnstructuredGrid* ugrid, const VtkGe
   {
     mapper->ScalarVisibilityOff();
 
-    applyMaterial(actor, geo->material);
+    applyColor(actor, geo->material);
   }
 
   actor->SetMapper(mapper);
-
-  applyMaterial(actor, geo->material);
 
   renderer_->AddActor(actor);
 
@@ -1141,7 +1226,7 @@ void VtkRenderer::renderCylinders(vtkPolyData* poly, const VtkGeometryObjectHand
   else
   {
     mapper->ScalarVisibilityOff();
-    applyMaterial(actor, geo->material);
+    applyColor(actor, geo->material);
   }
 
   surfaceMappers_.push_back(mapper);
@@ -1189,7 +1274,7 @@ void VtkRenderer::renderStreamlines(vtkPolyData* poly, const VtkGeometryObjectHa
   else
   {
     mapper->ScalarVisibilityOff();
-    applyMaterial(actor, geo->material);
+    applyColor(actor, geo->material);
   }
 
   surfaceMappers_.push_back(mapper);
@@ -1230,7 +1315,7 @@ void VtkRenderer::renderSpheres(vtkPolyData* poly, const VtkGeometryObjectHandle
   else
   {
     mapper->ScalarVisibilityOff();
-    applyMaterial(actor, geo->material);
+    applyColor(actor, geo->material);
   }
 
   surfaceMappers_.push_back(mapper);
@@ -1412,7 +1497,7 @@ void VtkRenderer::renderTextAsHierarchy(const Core::Datatypes::VtkGeometryObject
   renderer_->AddActor(actor);
 }
 
-void VtkRenderer::applyMaterial(vtkActor* actor, const VtkGeometryObject::Material& mat)
+void VtkRenderer::applyColor(vtkActor* actor, const VtkGeometryObject::Material& mat)
 {
   if (!actor) return;
 
@@ -1423,8 +1508,129 @@ void VtkRenderer::applyMaterial(vtkActor* actor, const VtkGeometryObject::Materi
   prop->SetOpacity(mat.opacity);
 }
 
-vtkSmartPointer<vtkLookupTable> VtkRenderer::createLookupTable(const VtkGeometryObject::TransferFunc& tfn, double range[2])
+void VtkRenderer::applyShading()
 {
+  for (auto& actor : actors_)
+  {
+    if (!actor) continue;
+
+    auto prop = actor->GetProperty();
+
+    prop->SetAmbient(shading_.ambient);
+    prop->SetDiffuse(shading_.diffuse);
+    prop->SetSpecular(shading_.specular);
+    prop->SetSpecularPower(shading_.shininess);
+  }
+  renderFrame();
+}
+
+void VtkRenderer::applyLighting()
+{
+  if (!renderer_) return;
+
+  for (int i = 0; i < NUM_LIGHTS; ++i)
+  {
+    const auto& state = lights_[i];
+    auto& light = vtkLights_[i];
+
+    if (!light)
+    {
+      light = vtkSmartPointer<vtkLight>::New();
+      light->SetLightTypeToCameraLight();
+
+      renderer_->AddLight(light);
+    }
+
+    light->SetSwitch(state.on ? 1 : 0);
+    light->SetColor(state.r, state.g, state.b);
+
+    const double ci = std::cos(state.inclination);
+    const double si = std::sin(state.inclination);
+    const double ca = std::cos(state.azimuth);
+    const double sa = std::sin(state.azimuth);
+
+    const double x = ci * sa;
+    const double y = si;
+    const double z = ci * ca;
+
+    // Camera-relative directional light.
+    light->SetPositional(false);
+    light->SetPosition(x, y, z);
+    light->SetFocalPoint(0.0, 0.0, 0.0);
+  }
+
+  renderFrame();
+}
+
+void VtkRenderer::applyFogToActor(vtkActor* actor)
+{
+  if (!actor) return;
+
+  auto* shader = actor->GetShaderProperty();
+  if (!shader) return;
+
+  shader->ClearAllFragmentShaderReplacements();
+
+  double diag = ComputeSceneDiag();
+  double dist = ComputeSceneCenterToEyeDistance() - diag / 2.0;
+  const double start = dist + fog_.start * diag;
+  const double end = dist + std::max(fog_.end, fog_.start + 1e-6) * diag;
+  const double intensity = fog_.intensity;
+
+  std::ostringstream fogCode;
+
+  fogCode << "//VTK::Light::Impl\n"
+          << "  float fogDistance = length(vertexVCVSOutput.xyz);\n"
+          << "  float fogFactor = clamp((fogDistance - " << start << ") / " << (end - start) << ", 0.0, 1.0);\n"
+          << "  fogFactor *= " << intensity << ";\n"
+          << "  vec3 fogColor = vec3(" << fog_.color[0] << ", " << fog_.color[1] << ", " << fog_.color[2] << ");\n"
+          << "  gl_FragData[0].rgb = mix("
+             "gl_FragData[0].rgb, fogColor, fogFactor);\n";
+
+  shader->AddFragmentShaderReplacement("//VTK::Light::Impl", true, fogCode.str(), false);
+}
+
+void VtkRenderer::applyFog()
+{
+  if (fog_.intensity <= 0.0)
+  {
+    clearFog();
+    return;
+  }
+
+  if (!renderer_) return;
+
+  auto actors = renderer_->GetActors();
+  actors->InitTraversal();
+
+  while (auto* actor = actors->GetNextActor())
+  {
+    applyFogToActor(actor);
+  }
+
+  renderFrame();
+}
+
+void VtkRenderer::clearFog()
+{
+  if (!renderer_) return;
+
+  auto actors = renderer_->GetActors();
+  actors->InitTraversal();
+
+  while (auto* actor = actors->GetNextActor())
+  {
+    auto* shader = actor->GetShaderProperty();
+    if (!shader) return;
+
+    shader->ClearAllFragmentShaderReplacements();
+  }
+
+  renderFrame();
+}
+
+vtkSmartPointer<vtkLookupTable> VtkRenderer::createLookupTable(const VtkGeometryObject::TransferFunc& tfn, double range[2])
+  {
   auto lut = vtkSmartPointer<vtkLookupTable>::New();
 
   if (tfn.colors.empty())
@@ -1454,8 +1660,39 @@ vtkSmartPointer<vtkLookupTable> VtkRenderer::createLookupTable(const VtkGeometry
   return lut;
 }
 
-void VtkRenderer::addDirectionalLight([[maybe_unused]] glm::vec3 color, [[maybe_unused]] glm::vec3 direction) {}
+double VtkRenderer::ComputeSceneDiag()
+{
+  double sx = bounds_[1] - bounds_[0];
+  double sy = bounds_[3] - bounds_[2];
+  double sz = bounds_[5] - bounds_[4];
 
-void VtkRenderer::addAmbientLight([[maybe_unused]] glm::vec3 color, [[maybe_unused]] float intensity) {}
+  return std::sqrt(sx * sx + sy * sy + sz * sz);
+}
+
+double VtkRenderer::ComputeSceneCenterToEyeDistance()
+{
+  auto camera = renderer_->GetActiveCamera();
+
+  double pos[3];
+  camera->GetPosition(pos);
+
+  double focal[3];
+  camera->GetFocalPoint(focal);
+
+  double dx = focal[0] - pos[0];
+  double dy = focal[1] - pos[1];
+  double dz = focal[2] - pos[2];
+
+  return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+std::array<double, 3> VtkRenderer::ComputeSceneCenter()
+{
+  double cx = 0.5 * (bounds_[0] + bounds_[1]);
+  double cy = 0.5 * (bounds_[2] + bounds_[3]);
+  double cz = 0.5 * (bounds_[4] + bounds_[5]);
+
+  return {cx, cy, cz};
+}
 
 #endif
