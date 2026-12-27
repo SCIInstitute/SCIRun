@@ -1,0 +1,44 @@
+[
+  {
+    "pr": 2761, "kind": "bug",
+    "merge": "ee371315286cb4a962eddb8261b10e8a4b9721e6",
+    "title": "ViewScene: don't stall the network when the window can't paint",
+    "description": "The dialog holds screenShotMutex and releases it only after a requested frame paints, so a frame requested while the window is unexposed leaves the module thread waiting forever. The dialog now checks whether the GL widget can paint and releases the module at once if it can't; hideEvent releases it if a frame is pending. The module's wait is now a timed wait of 10 s."
+  },
+  {
+    "pr": 2748, "kind": "bug",
+    "merge": "87b86cbd343668a664c870cac89b3dcc0ce1442b",
+    "title": "Fix macOS minimize/zoom buttons greyed out on floating module dialogs",
+    "description": "On macOS, the minimize and zoom buttons of floating module dialogs and ViewScene windows are greyed out. This adds Qt::WindowMinMaxButtonsHint alongside Qt::Window when setting window flags on these floating docks. Manually verified on macOS."
+  },
+  {
+    "pr": 2513, "kind": "bug",
+    "merge": "6081f04d13aa5ab70b901a4bfc47394f97c1dc65",
+    "title": "Add keyboard shortcuts to ViewScene",
+    "description": "Adds a keyboard shortcut table to ViewSceneDialog: autoview, axis views, home view, and toggles for clipping plane (C), fog (D), lights (K), view lock (L) and orientation axes (O), plus a help dialog listing them. Also fixes the orientation glyph's aspect ratio at startup, and adds prototype OffscreenGLRenderer files that are not wired in yet."
+  },
+  {
+    "pr": 2743, "kind": "bug",
+    "merge": "58a0b755084384b3682512695b7866be380d9bc7",
+    "title": "Genelec splitted",
+    "description": "New module GenerateElectrodeFromPoints, a partial port of GenerateElectrode from SCIRun 4. This version has no widget features, but makes a wire electrode from a set of control points."
+  },
+  {
+    "pr": 2882, "kind": "bug",
+    "merge": "4421b5be52029780bf9266673ae5208c249629cb",
+    "title": "EditMeshBoundingBox: keep output size in sync with the widget",
+    "description": "The output size fields went stale after a scale drag, and loading a network overwrote the saved size. setOutputParameters now derives size_ from widgetScale_. Adds EditMeshBoundingBoxTests.cc with three tests, all passing on macOS."
+  },
+  {
+    "pr": 2736, "kind": "control",
+    "merge": "2933d05d8fa253ebc2f48b68939a695aacb9e542",
+    "title": "Join mesh synchronize() worker threads instead of detaching them",
+    "description": "synchronize() on the legacy mesh classes detached its workers, which hold a raw mesh pointer and could outlive the mesh. A new JoiningThreadGroup owns the workers and joins them. Adds a threading test that destroys the mesh right after synchronize()."
+  },
+  {
+    "pr": 2690, "kind": "control",
+    "merge": "3f480197a045b4b6aa48bc8cf63e632cb6638c65",
+    "title": "Stop headless execute segfaulting on a future the queue manager never returns",
+    "description": "ExecutionQueueManager::execute returns an empty std::future by design and reports completion through a signal. The console execute command waited on that future and crashed. It now waits for the signal when the future is invalid, and the composite modules report an error in that case."
+  }
+]
