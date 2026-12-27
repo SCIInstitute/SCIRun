@@ -25,12 +25,16 @@
    DEALINGS IN THE SOFTWARE.
 */
 
+#include <cmath>
+
 #include <Testing/ModuleTestBase/ModuleTestBase.h>
 #include <Modules/Math/CreateMatrix.h>
+#include <Core/Algorithms/Base/AlgorithmPreconditions.h>
 #include <Core/Datatypes/DenseMatrix.h>
 
 using namespace SCIRun::Testing;
 using namespace SCIRun::Core::Datatypes;
+using namespace SCIRun::Core::Algorithms;
 using namespace SCIRun::Core::Algorithms::Math;
 using namespace SCIRun::Dataflow::Networks;
 
@@ -111,4 +115,56 @@ TEST_F(CreateMatrixModuleTest, EmptyEntryProducesEmptyMatrix)
   auto matrix = parse("", "Comma");
   ASSERT_TRUE(matrix != nullptr);
   EXPECT_EQ(0, matrix->nrows());
+}
+
+TEST_F(CreateMatrixModuleTest, BlankFieldIsAnError)
+{
+  EXPECT_THROW(parse("1,,3", "Comma"), AlgorithmInputException);
+  EXPECT_THROW(parse("1, ,3", "Comma"), AlgorithmInputException);
+  EXPECT_THROW(parse(",2,3", "Comma"), AlgorithmInputException);
+  EXPECT_THROW(parse("1,2,", "Comma"), AlgorithmInputException);
+  EXPECT_THROW(parse("1,2,\r\n3,4,\r\n", "Comma"), AlgorithmInputException);
+  EXPECT_THROW(parse("1,2\n,\n3,4", "Comma"), AlgorithmInputException);
+  EXPECT_THROW(parse("1;;3", "Semicolon"), AlgorithmInputException);
+  EXPECT_THROW(parse("1\t\t3", "Tab"), AlgorithmInputException);
+}
+
+TEST_F(CreateMatrixModuleTest, BlankFieldsInDifferentColumnsAreAnError)
+{
+  // Equal counts per row, so the parser alone would accept this and shift the 3.
+  try
+  {
+    parse("\n1,,3\n4,5,", "Comma");
+    FAIL() << "expected AlgorithmInputException";
+  }
+  catch (const AlgorithmInputException& e)
+  {
+    EXPECT_NE(std::string::npos, std::string(e.what()).find("line 2, field 2")) << e.what();
+  }
+}
+
+TEST_F(CreateMatrixModuleTest, RowNotesMayContainBlankFields)
+{
+  auto matrix = parse("1,2,first row,,\n3,4 note, with,, commas", "Comma");
+  ASSERT_TRUE(matrix != nullptr);
+  ASSERT_EQ(2, matrix->nrows());
+  ASSERT_EQ(2, matrix->ncols());
+  EXPECT_EQ(4.0, (*matrix)(1, 1));
+}
+
+TEST_F(CreateMatrixModuleTest, BlankLinesAreStillSkipped)
+{
+  auto matrix = parse("1,2\r\n\r\n  \n3,NaN\r\n", "Comma");
+  ASSERT_TRUE(matrix != nullptr);
+  ASSERT_EQ(2, matrix->nrows());
+  ASSERT_EQ(2, matrix->ncols());
+  EXPECT_TRUE(std::isnan((*matrix)(1, 1)));
+}
+
+TEST_F(CreateMatrixModuleTest, SpaceDelimiterStillAllowsRepeatedSpaces)
+{
+  auto matrix = parse("1   2 \n 3 4", "Space");
+  ASSERT_TRUE(matrix != nullptr);
+  ASSERT_EQ(2, matrix->nrows());
+  ASSERT_EQ(2, matrix->ncols());
 }
