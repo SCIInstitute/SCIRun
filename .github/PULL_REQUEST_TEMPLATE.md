@@ -1,8 +1,17 @@
-TODO
+<!-- See CONTRIBUTING.md for which build your change needs. -->
 
-In the new file, add your pull request template. This could include:
+Refs #<!-- issue number; use "Fixes" if this PR completes the issue -->
 
-    A reference to a related issue in your repository.
-    A description of the changes proposed in the pull request.
-    @mentions of the person or team responsible for reviewing proposed changes.
+## What changed and why
+
+
+## What I built and tested
+
+<!-- Only list what you actually ran. Docs-only change? Say so and delete the list. -->
+
+- Platform and compiler:
+- Build options (GUI on? Python on?):
+- Tests run, and results:
+
+## What I did not test
 
