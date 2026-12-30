@@ -14,7 +14,7 @@ This document lists the key build and external dependency requirements introduce
 | Qwt | wrapper v0.1.1 → Qwt v6.3.0 | `Superbuild/QwtExternal.cmake` |
 | Eigen | 3.4.1 | `Superbuild/EigenExternal.cmake` |
 | GLM | 0.9.9.8 | `Superbuild/GLMExternal.cmake` |
-| spdlog | v1.10.0 | `Superbuild/SpdLogExternal.cmake` |
+| spdlog | v1.14.1 | `Superbuild/SpdLogExternal.cmake` |
 | TetGen | v1.6.1 | `Superbuild/TetgenExternal.cmake` |
 | OSPRay | scirun-build-2.10 | `Superbuild/OsprayExternal.cmake` |
 | Zlib | origin/1.3.1 | `Superbuild/ZlibExternal.cmake` |

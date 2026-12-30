@@ -628,11 +628,11 @@ std::vector<DatatypeHandleOption> Module::get_dynamic_input_handles(const PortId
   }
 
   {
-    LOG_TRACE("{} :: inputsChanged is {}, querying port for value.", id().id_, impl_->inputsChanged_);
+    LOG_TRACE("{} :: inputsChanged is {}, querying port for value.", id().id_, impl_->inputsChanged_.load());
     // NOTE: don't use short-circuited boolean OR here, we need to call hasChanged each time since it updates the port's cache flag.
     bool startingVal = impl_->inputsChanged_;
     impl_->inputsChanged_ = std::accumulate(portsWithName.begin(), portsWithName.end(), startingVal, [](bool acc, InputPortHandle input) { return input->hasChanged() || acc; });
-    LOG_TRACE("{} :: inputsChanged is now {}.", id().id_, impl_->inputsChanged_);
+    LOG_TRACE("{} :: inputsChanged is now {}.", id().id_, impl_->inputsChanged_.load());
   }
 
   std::vector<DatatypeHandleOption> options;

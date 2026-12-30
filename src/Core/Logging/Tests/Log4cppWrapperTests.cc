@@ -187,7 +187,7 @@ struct my_type
 #include <spdlog/fmt/ostr.h> // must be included
 void user_defined_example()
 {
-    spd::get("console")->info("user defined type: {}", my_type { 14 });
+    spd::get("console")->info("user defined type: {}", fmt::streamed(my_type { 14 }));
 }
 
 //

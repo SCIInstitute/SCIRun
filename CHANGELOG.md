@@ -13,6 +13,8 @@ All notable changes to this project are documented in this file.
   ([#2646](https://github.com/SCIInstitute/SCIRun/issues/2646))
 
 ### Changed
+- spdlog is now 1.14.1 (was 1.10.0). Debug builds with Visual Studio 2026 failed in the
+  old version. ([#3004](https://github.com/SCIInstitute/SCIRun/issues/3004))
 - Superbuild CMake minimum is now 3.21 (was 3.20), the floor for presets schema 3.
 - Nightly release assets are now named for what they run on, not for the runner
   image that built them: `SCIRun-nightly-macos14-arm64-qt6-python.pkg` in place

@@ -118,7 +118,7 @@ namespace detail
       algo_(algo), params_(params), inputSizingField_(sizingField), inputBackgroundMesh_(backgroundMesh)
     {
       LOG_DEBUG("Cleaver 2 parameters: \n\tmesh_mode: {}\n\talphaLong: {}\n\talphaShort: {}\n\tsampling_rate: {}\n\tlipschitz: {}\n\tfeature_scaling: {}\n\tverbose: {}\n\tsimpleMode: {}",
-        params_.mesh_mode, params_.alphaLong, params_.alphaShort,
+        static_cast<int>(params_.mesh_mode), params_.alphaLong, params_.alphaShort,
         params_.samplingRate, params_.lipschitz, params_.featureScaling,
         params_.verbose, params_.simpleMode);
     }
@@ -382,7 +382,8 @@ namespace detail
       auto cbbox = cfield->bounds();
       auto cdatabbox = cfield->dataBounds();
 
-      logInfo("Cleaver sizing field: CenteringType {}, bounds {},{}; dataBounds {},{}", cfield->getCenterType(),
+      logInfo("Cleaver sizing field: CenteringType {}, bounds {},{}; dataBounds {},{}",
+        static_cast<int>(cfield->getCenterType()),
         cbbox.origin.toString(), cbbox.size.toString(),
         cdatabbox.origin.toString(), cdatabbox.size.toString()
       );

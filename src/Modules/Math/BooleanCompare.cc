@@ -103,7 +103,7 @@ BooleanCompare::execute()
 
 #ifdef WITH_PYTHON
 //      quit nicely
-      LOG_DEBUG("cond matrix : {}", *out_mat);
+      LOG_DEBUG("cond matrix : {}", fmt::streamed(*out_mat));
       remark("Ordered to quit. Trying to quit.");
       std::ostringstream ostr;
       std::string q_message = NetworkEditorPythonAPI::quit(false);
