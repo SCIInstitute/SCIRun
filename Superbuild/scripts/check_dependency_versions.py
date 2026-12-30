@@ -68,10 +68,7 @@ DEPENDENCIES = [
     # releases so a new upstream version is still reported.
     ("Python", "PYTHON_GIT_URL", "PYTHON_GIT_TAG", None),
     ("Python (version)", "PYTHON_GIT_URL", "PYTHON_VERSION", "python/cpython"),
-    # Boost's upstream is deliberately None: CIBC-Internal/boost is not a fork
-    # of boostorg/boost (its master carries SCIRun patches from 2016), so
-    # comparing our pin against upstream Boost releases is meaningless.
-    ("Boost", "BOOST_GIT_URL", "BOOST_GIT_TAG", None),
+    ("Boost", "BOOST_GIT_URL", "BOOST_GIT_TAG", "boostorg/boost"),
     ("TetGen", "TETGEN_GIT_URL", "TETGEN_GIT_TAG", None),
     ("Cleaver2", "CLEAVER2_GIT_URL", "CLEAVER2_GIT_TAG", "SCIInstitute/Cleaver2"),
     ("spdlog", "SPDLOG_GIT_URL", "SPDLOG_GIT_TAG", "gabime/spdlog"),

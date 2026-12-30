@@ -110,10 +110,9 @@ sci_dep_version(PYTHON_VERSION "3.13.1"                                       "D
 # different USER_PYTHON_VERSION falls back to tracking that branch tip.
 sci_dep_version(PYTHON_GIT_TAG "b54e57f244c928d7f2b90106a74603462d1662a2"     "Python pin -> commit b54e57f2 (branch 3.13.1)")
 
-sci_dep_version(BOOST_GIT_URL  "https://github.com/CIBC-Internal/boost.git"   "Boost repository")
-# NOT a release tag: "v1.90.0" is a BRANCH in CIBC-Internal/boost (the repo's
-# only tag is "python1"), so it floats. Pinned to the commit instead.
-sci_dep_version(BOOST_GIT_TAG  "f596b5d3f7dc7195f20591aca3b5d1e33d534c0c"     "Boost pin -> commit f596b5d3 (branch v1.90.0)")
+# 1.91 is the first release whose b2 knows Visual Studio 2026 (#2657).
+sci_dep_version(BOOST_GIT_URL  "https://github.com/boostorg/boost.git"        "Boost repository")
+sci_dep_version(BOOST_GIT_TAG  "boost-1.91.0"                                 "Boost pinned tag")
 
 # -----------------------------------------------------------------------------
 # Mesh / geometry
@@ -178,11 +177,11 @@ sci_dep_version(LIBXML2_GIT_TAG "v2.15.3" "libxml2 pinned tag")
 #     # create an annotated tag scirun-pin-<today> at $sha on the repo, then:
 #     #   sci_dep_version(ZLIB_GIT_TAG "scirun-pin-<today>" "... commit <sha> ...")
 #
-# Boost and Python are pinned to raw SHAs rather than dated tags because their
-# repositories (CIBC-Internal/boost, CIBC-Internal/python) expose the versions
-# we build as BRANCHES, not tags — "v1.90.0" and "3.13.1" are branch heads. The
-# check-dependencies job asserts that no *_GIT_TAG resolves to refs/heads/, so
-# this class of mistake is caught automatically rather than by inspection.
+# Python is pinned to a raw SHA rather than a dated tag because its repository
+# (CIBC-Internal/python) exposes the versions we build as BRANCHES, not tags —
+# "3.13.1" is a branch head. The check-dependencies job asserts that no
+# *_GIT_TAG resolves to refs/heads/, so this class of mistake is caught
+# automatically rather than by inspection.
 #
 # Remaining hardening (follow-up work):
 #   - Give any future tarball dep a *_URL_HASH, as EIGEN_URL_HASH has. Without

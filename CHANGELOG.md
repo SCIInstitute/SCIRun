@@ -13,6 +13,10 @@ All notable changes to this project are documented in this file.
   ([#2646](https://github.com/SCIInstitute/SCIRun/issues/2646))
 
 ### Changed
+- Boost is now 1.91.0 (was 1.90.0), fetched from `boostorg/boost` instead of the
+  `CIBC-Internal/boost` fork. The Superbuild can now build with Visual Studio 2026.
+  ([#2548](https://github.com/SCIInstitute/SCIRun/issues/2548),
+  [#2657](https://github.com/SCIInstitute/SCIRun/issues/2657))
 - Superbuild CMake minimum is now 3.21 (was 3.20), the floor for presets schema 3.
 - Nightly release assets are now named for what they run on, not for the runner
   image that built them: `SCIRun-nightly-macos14-arm64-qt6-python.pkg` in place
