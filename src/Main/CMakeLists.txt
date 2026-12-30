@@ -232,6 +232,9 @@ ELSE()
         COMMAND ${CMAKE_COMMAND} -E copy_directory
                 ${SCI_PYTHON_MODULE_LIBRARY_PATH}
                 $<CONFIGURATION>/Lib
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "$<IF:$<CONFIG:Debug>,${SCI_PYTHON_DLL_DEBUG_PATH},${SCI_PYTHON_DLL_PATH}>"
+                "$<TARGET_FILE_DIR:${APPLICATION_NAME}>"
         WORKING_DIRECTORY ${SCIRun_BINARY_DIR})
     ENDIF()
 

@@ -24,6 +24,8 @@ All notable changes to this project are documented in this file.
   nightly (`scripts/ci/nightly_release_notes.py`).
 
 ### Fixed
+- Windows: the build now copies the Python DLL next to `SCIRun.exe`, so headless and
+  plain-CMake builds start without `build.ps1` or a `PATH` change.
 - The macOS GUI build for macOS 14 is now published. Nothing sets
   `CMAKE_OSX_DEPLOYMENT_TARGET`, so each job's binaries inherit their runner's
   minimum OS; every published mac installer was built on macOS 26 and therefore
