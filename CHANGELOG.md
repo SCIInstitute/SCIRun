@@ -24,6 +24,8 @@ All notable changes to this project are documented in this file.
   nightly (`scripts/ci/nightly_release_notes.py`).
 
 ### Fixed
+- Headless regression tests now fail when their network can't be loaded. Before,
+  a missing or damaged `.srn5` file counted as a pass.
 - The macOS GUI build for macOS 14 is now published. Nothing sets
   `CMAKE_OSX_DEPLOYMENT_TARGET`, so each job's binaries inherit their runner's
   minimum OS; every published mac installer was built on macOS 26 and therefore

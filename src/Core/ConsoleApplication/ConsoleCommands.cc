@@ -85,7 +85,24 @@ bool NetworkFileProcessCommandConsole::execute()
 {
   quietModulesIfNotVerbose();
 
-  auto filename = resolveFilename();
+  const auto filename = resolveFilename();
+  if (processAndLoad(filename))
+    return true;
+
+  // A failure must exit non-zero in regression mode so ctest reports it,
+  // instead of silently continuing with an empty network.
+  if (Application::Instance().parameters()->isRegressionMode())
+  {
+    LOG_CONSOLE("Regression " << actionVerb() << " failed, exiting non-zero: " << filename);
+    // quickExit rather than quick_exit: the latter has no declaration on macOS
+    // SDKs < 15 and emits a load-time-fatal reference on the 15 SDK (see #2564).
+    quickExit(1);
+  }
+  return false;
+}
+
+bool NetworkFileProcessCommandConsole::processAndLoad(const std::string& filename) const
+{
   const auto verb = actionVerb();
 
   LOG_CONSOLE("Attempting " << verb << " of " << filename);
@@ -114,17 +131,6 @@ bool NetworkFileProcessCommandConsole::execute()
   catch (...)
   {
     LOG_CONSOLE("File " << verb << " failed: " << filename);
-  }
-
-  // Mirrors FileImportCommand/NetworkFileProcessCommand (GUI): a failure that
-  // matters in regression mode must exit non-zero so ctest reports it,
-  // instead of silently continuing.
-  if (failTestOnErrorInRegressionMode() && Application::Instance().parameters()->isRegressionMode())
-  {
-    LOG_CONSOLE("Regression " << verb << " failed, exiting non-zero: " << filename);
-    // quickExit rather than quick_exit: the latter has no declaration on macOS
-    // SDKs < 15 and emits a load-time-fatal reference on the 15 SDK (see #2564).
-    quickExit(1);
   }
   return false;
 }
