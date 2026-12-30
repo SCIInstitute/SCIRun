@@ -80,11 +80,12 @@ function(_scirun_define_boost_target lib)
     #   - Debug libraries contain '-g'
     #   - Release libraries do NOT contain '-g'
     #   - 'y' means Python enabled and may appear in BOTH
+    #   - Match the file name only: the build path may contain '-g' too
     # -----------------------------------------------------------------------
 
     # Debug candidates
     set(_dbg_candidates "${_all_candidates}")
-    list(FILTER _dbg_candidates INCLUDE REGEX "-g")
+    list(FILTER _dbg_candidates INCLUDE REGEX "-g[^/]*$")
 
     if(_dbg_candidates)
       list(GET _dbg_candidates 0 _debug_lib)
@@ -92,7 +93,7 @@ function(_scirun_define_boost_target lib)
 
     # Release candidates
     set(_rel_candidates "${_all_candidates}")
-    list(FILTER _rel_candidates EXCLUDE REGEX "-g")
+    list(FILTER _rel_candidates EXCLUDE REGEX "-g[^/]*$")
 
     if(_rel_candidates)
       list(GET _rel_candidates 0 _release_lib)
