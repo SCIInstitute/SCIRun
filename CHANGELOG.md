@@ -24,6 +24,8 @@ All notable changes to this project are documented in this file.
   nightly (`scripts/ci/nightly_release_notes.py`).
 
 ### Fixed
+- Windows: a build folder with `-g` in its path (such as `my-gui`) no longer fails with
+  "Boost library 'atomic' could not be resolved for both configurations".
 - The macOS GUI build for macOS 14 is now published. Nothing sets
   `CMAKE_OSX_DEPLOYMENT_TARGET`, so each job's binaries inherit their runner's
   minimum OS; every published mac installer was built on macOS 26 and therefore
