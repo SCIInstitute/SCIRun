@@ -24,6 +24,7 @@ The process exit code is the number of modules that errored.
 |---|---|
 | 0 | no module errored |
 | N > 0 | N modules errored |
+| 1 | headless: network failed to load (also what one errored module looks like; read the log) |
 | 2 | GUI: timed out (also what two errored modules looks like; read the log) |
 | 7 | GUI: network failed to load |
 

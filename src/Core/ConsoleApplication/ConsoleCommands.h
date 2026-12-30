@@ -41,8 +41,8 @@ namespace Console {
   // Shared logic for the two commands that turn a file on disk into a loaded
   // network: resolve a filename, hand it to a format-specific parser, and
   // load the result into the controller. Load (.srn5) and Import (legacy
-  // .srn/.net) differ only in how the filename is resolved, how the file is
-  // parsed, and whether a parse failure should fail a regression test.
+  // .srn/.net) differ only in how the filename is resolved and how the file is
+  // parsed. In regression mode, either one failing exits non-zero.
   class SCISHARE NetworkFileProcessCommandConsole : public Commands::FileCommand<Commands::ConsoleCommand>
   {
   public:
@@ -51,7 +51,8 @@ namespace Console {
     virtual std::string resolveFilename() const;
     virtual Dataflow::Networks::NetworkFileHandle processFile(const std::string& filename) const = 0;
     virtual std::string actionVerb() const = 0;
-    virtual bool failTestOnErrorInRegressionMode() const { return false; }
+  private:
+    bool processAndLoad(const std::string& filename) const;
   };
 
   class SCISHARE LoadFileCommandConsole : public NetworkFileProcessCommandConsole
@@ -69,7 +70,6 @@ namespace Console {
   protected:
     Dataflow::Networks::NetworkFileHandle processFile(const std::string& filename) const override;
     std::string actionVerb() const override { return "import"; }
-    bool failTestOnErrorInRegressionMode() const override { return true; }
   };
 
   class SCISHARE SaveFileCommandConsole : public Commands::FileCommand<Commands::ConsoleCommand>, public Commands::SaveFileCommandHelper
