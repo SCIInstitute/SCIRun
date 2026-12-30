@@ -324,8 +324,8 @@ bool BooleanCompareAlgo::CompareMatrix(DenseMatrixHandle mata, DenseMatrixHandle
   double *data = mata->data();
   double *datb = matb->data();
 
-  LOG_DEBUG("mata = {}", *mata);
-  LOG_DEBUG("matb = {}", *matb);
+  LOG_DEBUG("mata = {}", fmt::streamed(*mata));
+  LOG_DEBUG("matb = {}", fmt::streamed(*matb));
 
   if ((na!=nb) || (ma!=mb)) THROW_ALGORITHM_PROCESSING_ERROR("Matrices must be the same size");
 

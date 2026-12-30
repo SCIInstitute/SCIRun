@@ -185,7 +185,8 @@ bool detail::ApplyFEMCurrentSourceImpl::execute_dipole(FieldHandle field,
 
     if (mesh->locate(loc, coords, pos))
     {
-      LOG_DEBUG("Source pos={} dir={} found in elem {}", pos, dir, loc);
+      LOG_DEBUG("Source pos={} dir={} found in elem {}",
+        fmt::streamed(pos), fmt::streamed(dir), fmt::streamed(loc));
 
       if (fabs(dir.x()) > 0.000001)
       {

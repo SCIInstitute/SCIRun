@@ -56,6 +56,6 @@ void SendComplexScalar::execute()
   }
   else
   {
-    LOG_DEBUG("Executing SendComplexMatrix with old value, not sending anything: {}", data_);
+    LOG_DEBUG("Executing SendComplexMatrix with old value, not sending anything: {}", fmt::streamed(data_));
   }
 }

@@ -128,7 +128,7 @@ sci_dep_version(CLEAVER2_GIT_TAG "scirun-pin-2026.07.27"   "Cleaver2 pin -> comm
 # Logging / utility
 # -----------------------------------------------------------------------------
 sci_dep_version(SPDLOG_GIT_URL "https://github.com/gabime/spdlog"             "spdlog repository")
-sci_dep_version(SPDLOG_GIT_TAG "v1.10.0"                                      "spdlog pinned tag")
+sci_dep_version(SPDLOG_GIT_TAG "v1.14.1"                                      "spdlog pinned tag")
 
 sci_dep_version(TNY_GIT_URL    "https://github.com/CIBC-Internal/Tny.git"     "Tny repository")
 sci_dep_version(TNY_GIT_TAG    "scirun-pin-2026.07.27"     "Tny pin -> commit 08cb2652 (branch scirun-5.0.0)")
