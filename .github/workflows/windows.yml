@@ -114,8 +114,8 @@ jobs:
   # '-T v143' stays available as an escape hatch.
   #
   # Nightly-only, not the PR tier (pr.yml), so a VS-2026 break can't block pull
-  # requests (#2449). allow-failure until the externals catch up: Boost 1.90's
-  # b2 can't bootstrap under VS 2026 (#2657), fixed by the 1.91 upgrade (#2548).
+  # requests (#2449). allow-failure until both jobs have been green with
+  # Boost 1.91, the first version whose b2 bootstraps under VS 2026 (#2657).
   #
   # Qt here is 6.10.2, not the '6.3.*' floor the windows-2022 jobs pin: Qt 6.3's
   # QVarLengthArray calls stdext::make_checked_array_iterator, which the v145 STL
