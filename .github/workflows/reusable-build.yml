@@ -669,6 +669,23 @@ jobs:
           app=$(pkgutil --only-dirs --files edu.utah.sci.SCIRun | grep -m1 -E '(^|/)SCIRun\.app$')
           scripts/ci/check_installed_app.sh "${vol%/}/${loc:+$loc/}$app"
 
+      # CPack's NSIS generator needs makensis. The windows-2022 image ships NSIS
+      # 3.10; the windows-2025 (VS 2026) image does not ship it at all. Installs
+      # the same version, and only where it is missing.
+      - name: Install NSIS if missing (Windows)
+        if: ${{ inputs.artifact-name != '' && runner.os == 'Windows' }}
+        shell: pwsh
+        run: |
+          $makensis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (-not (Test-Path $makensis)) {
+            choco install nsis --version=3.10.0 -y --no-progress
+            if (-not (Test-Path $makensis)) {
+              Write-Output "::error::NSIS install did not produce $makensis"
+              exit 1
+            }
+          }
+          & $makensis /VERSION
+
       - name: Package (optional - Windows)
         if: ${{ inputs.artifact-name != '' && runner.os == 'Windows' }}
         shell: cmd
