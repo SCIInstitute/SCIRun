@@ -1646,7 +1646,7 @@ StructHexVolMesh<Basis>::get_random_point(Core::Geometry::Point &p,
   }
   else if (w > (a0 + a1 + a2))
   {
-    p = Core::Geometry::Point(p0*a + p5*t + p7*u + p5*v);
+    p = Core::Geometry::Point(p0*a + p5*t + p7*u + p4*v);
   }
   else if (w > (a0 + a1))
   {
